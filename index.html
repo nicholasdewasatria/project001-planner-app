@@ -1677,6 +1677,43 @@ body:has(#onb:not([hidden])) .toast { z-index: 70; }
 .ob-al .al-chips { margin: 0 calc(-1 * var(--s-lg)); padding: 2px var(--s-lg); }
 .ob-al .hint { margin: 0; }
 .ob-al .lnk { justify-self: start; }
+/* v3.18 Pengaturan B1 + kartu batas harian + target sentuh >=44px (ukuran teks/ikon tetap) */
+.top .iconbtn { width: 44px; height: 44px; }
+.chip, .seg button, .seg-s button, .hm-chips button { min-height: 44px; }
+.cc-h .lnk, .f-head .lnk, .pn-b > .lnk, .st-row .lnk, .mo-lim .lnk { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+.sw::before { content: ""; position: absolute; inset: -9px -8px; }
+.st-row { min-height: 52px; }
+.pn-b .st-acts .btn-sm, .st-row .btn-sm { min-height: 44px; }
+button.st-go { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--s-sm); align-items: center; padding: var(--s-sm) 0; min-height: 52px; }
+.set + button.st-go, button.st-go + .set, button.st-go + button.st-go { border-top: 1px solid var(--c-line); }
+button.st-go > .ic { color: var(--c-ink-2); }
+button.st-go:focus-visible { outline: 2px solid var(--p-acc); outline-offset: 2px; border-radius: 8px; }
+.st-v { display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-xs); color: var(--c-ink-2); white-space: nowrap; }
+.st-v .ic { width: 16px; height: 16px; }
+.st-v .part { margin: 0; }
+.st-seg { grid-template-columns: minmax(0, 1fr) auto; }
+.st-seg > .seg { justify-self: end; }
+@media (max-width: 420px) { .st-seg { grid-template-columns: minmax(0, 1fr); } .st-seg > .seg { justify-self: start; } }
+.st-acts { display: flex; flex-wrap: wrap; gap: 8px; padding: var(--s-xs) 0 var(--s-sm); }
+/* kartu batas harian (Keuangan › Ringkas) */
+.mo-lim { display: grid; gap: 8px; }
+.mo-lv { margin: 0; font-size: var(--t-sm); color: var(--c-ink-2); }
+.mo-lv b { font-size: var(--t-lg); font-weight: 700; color: var(--c-ink); }
+.mo-ls { margin: 0; font-size: var(--t-xs); }
+.mo-ls b { font-weight: 600; }
+.mo-ls b.g { color: var(--c-green); }
+/* lembar batas harian */
+.limsh .lim-b, #panel[data-m="lim"] .lim-b { display: grid; gap: var(--s-md); padding-bottom: var(--s-xs); }
+.lim-b .set { padding: 0; }
+.lim-sug { display: grid; gap: 6px; justify-items: start; }
+.lim-sug .hint { margin: 0; }
+.lim-save { width: 100%; }
+.vh-act .btn-sm, .mo-h .iconbtn { min-height: 44px; }
+.mo-h .iconbtn { width: 44px; height: 44px; }
+.kt .btn-sm { min-height: 44px; }
+.kt .lnk { display: inline-flex; align-items: center; min-height: 44px; }
+/* segmen 44px menambah tinggi layar Fokus: piringan dikecilkan 12px supaya play tetap di atas menu (360x740) */
+@media (max-width: 560px) { .np .vy-wrap { width: min(228px, 60vw, calc(100dvh - 542px)); } }
 </style>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1816,6 +1853,7 @@ body:has(#onb:not([hidden])) .toast { z-index: 70; }
 <div class="scrim" id="sscrim"></div>
 <div class="usheet" id="uang" role="dialog" aria-modal="true" aria-label="Catat uang" hidden></div>
 <div class="sheet hpick" id="hpick" role="dialog" aria-modal="true" aria-labelledby="hp-t" hidden></div>
+<div class="sheet limsh" id="limsh" role="dialog" aria-modal="true" aria-labelledby="lim-t" hidden></div>
 <aside class="panel" id="panel" aria-labelledby="panel-t" aria-hidden="true">
   <div class="pn-h"><h2 id="panel-t">Catatan</h2><button class="iconbtn" type="button" data-act="close" aria-label="Tutup"><svg class="ic"><use href="#i-x"/></svg></button></div>
   <div class="pn-b" id="panel-b"></div>
@@ -2211,7 +2249,7 @@ function openSheet(k) {
 }
 function closeSheet() {
   const was = SHEET; if (!was) return;
-  SHEET = ''; QCTX = null; QTYPE = null; delete document.documentElement.dataset.sheet; $('#sscrim').classList.remove('open'); $('#uang').hidden = true; $('#hpick').hidden = true; setQcPh(); renderMNav();
+  SHEET = ''; QCTX = null; QTYPE = null; delete document.documentElement.dataset.sheet; $('#sscrim').classList.remove('open'); $('#uang').hidden = true; $('#hpick').hidden = true; $('#limsh').hidden = true; setQcPh(); renderMNav();
   if (was === 'hpick') { if (!HPKEEP) hpBack(); return; }
   const b = was === 'qc' && $('#mnav .fab'); if (b && isSm()) b.focus();
 }
@@ -3185,8 +3223,8 @@ function moneyRingkas(inc, out, mName) {
       <div class="mo-io"><span>Masuk <b class="g num">+${m(inc)}</b></span><span>Keluar <b class="num">${m(out)}</b></span></div>
       ${moneyLine()}
       <div class="mo-leg"><span><i class="ln"></i>Pengeluaran</span><span><i class="ds"></i>Rencana (total budget)</span></div>
-      ${jat}</section>
-    <div class="mo-col">
+      </section>
+    <div class="mo-col">${on('keuangan') ? limCard() : ''}
     <section class="hm-card"><div class="cc-h"><b>Anggaran</b><button class="lnk small" type="button" data-act="bud">Atur</button></div>${Object.keys(BUDGET).filter(k => BUDGET[k] > 0 || spent(k) > 0).map(bdRow).join('') || '<p class="cc-e">Belum ada budget. Atur budget per kategori supaya sisa bisa dihitung.</p>'}</section>
     <section class="hm-card mo-recent"><div class="cc-h"><b>Transaksi terakhir</b><button class="lnk small" type="button" data-act="kt" data-k="trans">Semua</button></div>${recent.length ? `<ul class="mo-tx">${recent.map(t => `<li>${artFor(t.cat + ' ' + t.note, 'uang')}<div><span class="t">${esc(t.note)}</span><span class="s">${dayLabel(t.at).replace(/^(\w+), /, '')} · ${hm(t.at)} · ${esc(t.cat)}</span></div><b class="num${t.type === 'in' ? ' g' : ''}">${t.type === 'in' ? '+' : '−'}${m(t.amt)}</b></li>`).join('')}</ul>` : '<p class="cc-e">Belum ada transaksi. Ketuk Catat untuk mulai.</p>'}</section>
     </div></div>`;
@@ -4273,7 +4311,7 @@ function hCloseTop() {
   if (k === 'pad') padClose(false);
   else if (k === 'wr') wrClose();
   else if (k === 'onb') { if (PANEL && $('#panel').classList.contains('open')) closePanel(); else closeOnb(); }
-  else if (k === 'sp') { if (SHEET) closeSheet(); else closePanel(); }
+  else if (k === 'sp') { if (SHEET) closeSheet(); else if (PANEL === 'setmods' || PANEL === 'setrem') openPanel('Pengaturan', settingsHTML(), 'set'); else closePanel(); }
 }
 let hSyncT = 0;
 const hSoon = () => { clearTimeout(hSyncT); hSyncT = setTimeout(hsync, 0); };
@@ -4657,7 +4695,7 @@ function obRender() {
     body = `${p.t ? `<p class="lead">${L('Template', 'Template')}: <b>${esc(p.t.n)}</b></p>` : ''}<div class="ob-list">
       ${on('keuangan') ? (p.ok ? row('wallet', `Budget ${rp(p.tot)} ${L('per bulan', 'per month')}`, `${p.rows.length} ${L('kategori', 'categories')}: ${names} · ${L('Ubah di Keuangan › Atur', 'Change in Money › Edit')}`)
         : row('wallet', L('Budget belum dibuat', 'No budget yet'), L('Isi pemasukan di Keuangan › Atur untuk membagi otomatis', 'Enter your income in Money › Edit to split it automatically'))) : ''}
-      ${on('keuangan') ? row('receipt', p.daily ? L('Batas harian ', 'Daily limit ') + rp(p.daily) : SET.daily.on ? L('Batas harian ', 'Daily limit ') + rp(SET.daily.limit) : L('Tanpa batas harian', 'No daily limit'), (p.daily ? L('Dihitung dari budget', 'Calculated from the budget') : L('Bawaan', 'Default')) + ' · ' + L('Ubah di Keuangan', 'Change in Money')) : ''}
+      ${on('keuangan') ? row('receipt', p.daily ? L('Batas harian ', 'Daily limit ') + rp(p.daily) : SET.daily.on ? L('Batas harian ', 'Daily limit ') + rp(SET.daily.limit) : L('Tanpa batas harian', 'No daily limit'), (p.daily ? L('Dihitung dari budget', 'Calculated from the budget') : L('Bawaan', 'Default')) + ' · ' + L('Ubah di Keuangan › Batas harian', 'Change in Money › Daily limit')) : ''}
       ${p.hab.length ? row('habit', `${p.hab.length} habit`, `${p.hab.map(esc).join(', ')} · ${L('Ubah di halaman Habit', 'Change on the Habit page')}`) : ''}
       ${p.td.length ? row('check', `${p.td.length} ${L('to-do awal', 'starter to-dos')}`, `${p.td.map(esc).join(', ')} · ${L('Hapus atau ubah di To-do', 'Delete or edit in To-do')}`) : ''}
       ${row('plus', L('Mulai dari tombol +', 'Start with the + button'), (isSm() ? L('Ketuk + di menu bawah lalu ketik, misalnya: ', 'Tap + in the bottom menu and type, for example: ') : L('Ketik di kolom Tulis cepat di atas, misalnya: ', 'Type in the Quick add box at the top, for example: ')) + '<code>makan 35rb</code>')}</div>
@@ -4743,6 +4781,100 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => { const t = e.target; if (AL && PANEL === 'alloc' && t && t.dataset && (t.dataset.alp != null || t.dataset.aln != null)) alUpd(null); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'al-new') { e.preventDefault(); AL_ACT.alnew(); } });
 
+/* ---------- v3.18 Pengaturan satu halaman 5 grup (B1) + batas harian di Keuangan + target sentuh 44px ---------- */
+/* Grup: Akun dan sinkron, Tampilan, Pengingat, Privasi, Data. "Bagian yang ditampilkan" dan "Ingatkan sebelum" = layar lanjutan
+   (panel mode setmods/setrem, tombol back HP kembali ke Pengaturan lewat hCloseTop). Batas harian, budget, dan habit tidak lagi di sini. */
+const stRow = (ic, b, s, right, cls = '') => `<div class="set st-row ${cls}">${ico(ic)}<div><b>${b}</b>${s ? `<small>${s}</small>` : ''}</div>${right || '<span></span>'}</div>`;
+const stGo = (act, ic, b, s, val) => `<button type="button" class="set st-row st-go" data-act="${act}">${ico(ic)}<div><b>${b}</b>${s ? `<small>${s}</small>` : ''}</div><span class="st-v">${val ? `<span>${val}</span>` : ''}${ico('chev')}</span></button>`;
+const stSeg = (b, seg, hint) => `<div class="set st-row st-seg"><div><b>${b}</b>${hint ? `<small>${hint}</small>` : ''}</div>${seg}</div>`;
+const minTxt = m => m ? L(`${m} mnt`, `${m} min`) : L('Tepat waktu', 'On time');
+function remSum() {
+  const C = SET.cal; if (!C.on) return L('Mati', 'Off');
+  const p = [C.ev && minTxt(C.evMin), C.td && minTxt(C.tdMin), C.hab && minTxt(C.habMin)].filter(Boolean);
+  return p.length ? [...new Set(p)].join(' · ') : L('Mati', 'Off');
+}
+function settingsHTML() {
+  const C = SET.cal, nOn = MODS.filter(([k]) => on(k)).length, a = SET.alloc, pre = a && (ALP().find(p => p.id === a.preset) || (a.preset === 'custom' ? { n: L('Atur sendiri', 'Custom') } : null));
+  const acc = APP ? stRow('cloud', L('Akun Google', 'Google account'), G.email ? esc(G.email) + ' · ' + esc(gStText()) : L('Belum masuk. Data hanya di HP ini', 'Not signed in. Data is only on this device'), `<button class="btn btn-quiet btn-sm" type="button" data-act="gpanel">${G.email ? L('Atur', 'Manage') : L('Masuk', 'Sign in')}</button>`)
+    : stRow('sheet', 'Google Sheets', L('Catatan, to-do, keuangan, habit', 'Notes, to-dos, money, habits'), `<span class="pill">${ico('check')}${L('Tersambung', 'Connected')}</span>`);
+  return `<section class="pn-sec st-g"><h3>${L('Akun dan sinkron', 'Account and sync')}</h3><div>${acc}
+    ${stGo('tg', 'tg', 'Telegram', tgOn() ? 'Tersambung · @project001_planner_bot' : L('Catat lewat chat dan terima pengingat', 'Log via chat and get reminders'), tgOn() ? L('Atur', 'Manage') : `<span class="part">${L('Segera hadir', 'Coming soon')}</span>`)}</div></section>
+  <section class="pn-sec st-g"><h3>${L('Tampilan', 'Appearance')}</h3><div>
+    ${stSeg(L('Tema', 'Theme'), themeSeg('seg-s'))}
+    ${stSeg(L('Palet warna', 'Color palette'), palSeg('seg-s'))}
+    ${stSeg(L('Bahasa', 'Language'), langSeg('seg-s'), L('Halaman dimuat ulang setelah ganti bahasa.', 'The page reloads after you switch.'))}
+    ${stGo('setmods', 'sliders', L('Bagian yang ditampilkan', 'Sections shown'), L('Matikan yang tidak dipakai', 'Turn off what you do not use'), `${nOn} ${L('dari', 'of')} ${MODS.length}`)}</div></section>
+  <section class="pn-sec st-g"><h3>${L('Pengingat', 'Reminders')}</h3><div>
+    ${stRow('month', L('Kirim ke Google Calendar', 'Send to Google Calendar'), G.email ? esc(calStText()) : L('Masuk dengan Google dulu. Notifikasi muncul dari app Google Calendar di HP.', 'Sign in with Google first. Notifications come from the Google Calendar app.'), sw('calsw', 'on', C.on, L('Kirim ke Google Calendar', 'Send to Google Calendar')))}
+    ${stGo('setrem', 'clock', L('Ingatkan sebelum', 'Remind me before'), L('Jadwal, to-do berjam, habit', 'Events, timed to-dos, habits'), remSum())}</div></section>
+  <section class="pn-sec st-g"><h3>${L('Privasi', 'Privacy')}</h3><div>
+    ${stRow(SET.hideAmt ? 'eyeoff' : 'eye', L('Sembunyikan angka uang', 'Hide money amounts'), L('Angka uang jadi Rp ••••••, juga di hasil Tulis cepat. Kalkulator tidak ikut.', 'Money amounts become Rp ••••••, also in Quick add results. The calculator is not affected.'), sw('eye', '', SET.hideAmt, L('Sembunyikan angka uang', 'Hide money amounts')))}</div></section>
+  <section class="pn-sec st-g"><h3>Data</h3><div>
+    ${stGo('tplopen', 'apps', L('Template', 'Templates'), L('Pilih ulang: kantor, mahasiswa, dan lainnya', 'Pick again: office, student, and more'))}
+    ${stGo('bud', 'wallet', L('Pembagian pemasukan', 'Income split'), L('Preset persen untuk budget dan batas harian', 'Percentage presets for budgets and the daily limit'), pre ? esc(pre.n) : L('Belum diatur', 'Not set'))}
+    ${stGo('onb', 'folder', L('Panduan awal', 'Getting started'), L('Ulangi langkah penyiapan', 'Run the setup again'))}
+    ${APP ? `${stRow('sheet', L('Data di HP ini', 'Data on this device'), gOn() ? L('Salinan ada di HP ini dan tersinkron ke Google Drive kamu. Ekspor tetap bisa untuk cadangan.', 'A copy is on this device and synced to your Google Drive. You can still export a backup.') : L('Belum masuk Google, jadi data hanya tersimpan di browser HP ini. Masuk dengan Google atau ekspor berkala sebagai cadangan.', 'Not signed in to Google, so data is only in this browser. Sign in with Google or export regularly as a backup.'))}
+    <div class="acts st-acts"><button class="btn btn-quiet btn-sm" type="button" data-act="dexport">${L('Ekspor', 'Export')}</button><button class="btn btn-quiet btn-sm" type="button" data-act="dimport">${L('Impor', 'Import')}</button><button class="btn btn-quiet btn-sm" type="button" data-act="dwipe">${L('Hapus semua data', 'Delete all data')}</button></div>` : ''}</div></section>`;
+}
+function setModsHTML() {
+  return backSet + `<section class="pn-sec"><div>${MODS.map(([k, n, ic, d]) => stRow(ic, n, d, sw('mod', k, on(k), L('Tampilkan ', 'Show ') + n))).join('')}</div><p class="hint">${L('Bagian yang disembunyikan hilang dari menu, Beranda, contoh Tulis cepat, dan ringkasan. Datanya tetap ada dan tetap bisa dicatat.', 'Hidden sections disappear from the menu, Home, Quick add examples, and summaries. Their data stays and can still be logged.')}</p></section>`;
+}
+function setRemHTML() {
+  const C = SET.cal;
+  if (!C.on) return backSet + `<p class="hint">${L('Kirim ke Google Calendar sedang mati. Nyalakan di Pengaturan › Pengingat.', 'Send to Google Calendar is off. Turn it on in Settings › Reminders.')}</p>`;
+  return backSet + `<section class="pn-sec"><div>
+    ${stRow('today', L('Jadwal', 'Schedule'), L('Ingatkan sebelum mulai', 'Remind before it starts'), sw('calsw', 'ev', C.ev, L('Jadwal', 'Schedule')))}${C.ev ? remSeg('evMin', C.evMin) : ''}
+    ${stRow('check', L('To-do berjam', 'Timed to-dos'), L('To-do sepanjang hari tampil tanpa notifikasi. Yang sudah selesai dihapus dari kalender.', 'All-day to-dos show without a notification. Done ones are removed from the calendar.'), sw('calsw', 'td', C.td, L('To-do berjam', 'Timed to-dos')))}${C.td ? remSeg('tdMin', C.tdMin) : ''}
+    ${stRow('habit', 'Habit', L('Acara berulang sesuai hari dan jam habit', 'Repeating events on each habit’s days and time'), sw('calsw', 'hab', C.hab, 'Habit'))}${C.hab ? remSeg('habMin', C.habMin) : ''}
+  </div><p class="hint">${L('Satu arah: perubahan di app dikirim ke kalender "project001-Planner". Kalender utamamu tidak dibaca atau diubah.', 'One way: changes in the app go to the "project001-Planner" calendar. Your main calendar is never read or changed.')}</p></section>`;
+}
+const SETSUB = { setmods: [() => L('Bagian yang ditampilkan', 'Sections shown'), setModsHTML], setrem: [() => L('Ingatkan sebelum', 'Remind me before'), setRemHTML] };
+
+/* ---- batas harian: kartu di Keuangan › Ringkas + lembar bawah (HP) / panel (desktop) ---- */
+function limCard() {
+  const m = v => SET.hideAmt ? '••••' : shortN(v), lim = SET.daily.limit, used = todayOut(), left = lim - used, r = lim > 0 ? Math.min(1, used / lim) : 0;
+  return `<section class="hm-card mo-lim"><div class="cc-h"><b>${L('Batas harian', 'Daily limit')}</b><button class="lnk small" type="button" data-act="limopen">${SET.daily.on ? L('Ubah batas', 'Change limit') : L('Atur batas', 'Set limit')}</button></div>
+  ${SET.daily.on ? `<p class="mo-lv"><b class="num">${rpS(lim)}</b> ${L('per hari', 'per day')}</p><div class="bd-bar${left < 0 ? ' over' : ''}"><i style="width:${(r * 100).toFixed(0)}%"></i></div>
+  <p class="mo-ls">${left >= 0 ? L(`Hari ini tersisa <b class="g num">${m(left)}</b> dari ${m(lim)}`, `<b class="g num">${m(left)}</b> left today of ${m(lim)}`) : L(`Hari ini lewat <b class="num">${m(-left)}</b> dari ${m(lim)}`, `Over by <b class="num">${m(-left)}</b> today of ${m(lim)}`)}</p>`
+    : `<p class="cc-e">${L('Batas harian belum aktif. Aktifkan supaya ada peringatan saat jatah hampir habis.', 'The daily limit is off. Turn it on to get a warning when you are close to it.')}</p>`}</section>`;
+}
+let LIM = null;
+function limHTML(sheet) {
+  const sug = limSuggest();
+  return `${sheet ? `<div class="grab" aria-hidden="true"></div><div class="sh-h"><b id="lim-t">${L('Batas harian', 'Daily limit')}</b><button class="iconbtn" type="button" data-act="limx" aria-label="${L('Tutup', 'Close')}">${ico('x')}</button></div>` : ''}
+  <div class="lim-b">${stRow('wallet', L('Aktifkan batas harian', 'Turn on the daily limit'), L('Ada peringatan saat jatah hampir habis atau terlewati', 'Get a warning when you are close to or over it'), sw('limon', '', LIM.on, L('Aktifkan batas harian', 'Turn on the daily limit')))}
+  <div class="field"><label class="lab" for="lim-sh">${L('Maksimal per hari', 'Maximum per day')}</label><input class="inp num" id="lim-sh" data-money inputmode="numeric" value="${mVal(LIM.limit)}" placeholder="${mFmt(150000)}" autocomplete="off" ${LIM.on ? '' : 'disabled'}></div>
+  <div class="lim-sug"><button type="button" class="btn btn-quiet" data-act="limsug2">${L('Pakai saran ', 'Use suggestion ')}${rp(sug)}</button><p class="hint">${L(`Saran: sisa budget (tanpa tagihan dan alokasi) dibagi ${daysLeft()} hari.`, `Suggestion: remaining budget (without bills and set-asides) divided by ${daysLeft()} days.`)}</p></div>
+  <button type="button" class="btn btn-primary lim-save" data-act="limsave">${L('Simpan', 'Save')}</button>
+  <p class="hint">${L('Lewat Tulis cepat juga bisa: ', 'From Quick add too: ')}<code>/batas 150rb</code></p></div>`;
+}
+const limBox = () => SHEET === 'lim' ? $('#limsh') : PANEL === 'lim' ? $('#panel-b') : null;
+function limRe(sel) { const b = limBox(); if (!b) return; b.innerHTML = limHTML(SHEET === 'lim'); if (sel) { const f = b.querySelector(sel); if (f) f.focus(); } }
+function limOpen() {
+  LIM = { on: SET.daily.on !== false, limit: SET.daily.limit };
+  if (isSm()) { openSheet('lim'); const el = $('#limsh'); el.innerHTML = limHTML(true); el.hidden = false; el.scrollTop = 0; const x = el.querySelector('[data-act="limx"]'); if (x) x.focus(); }
+  else openPanel(L('Batas harian', 'Daily limit'), limHTML(false), 'lim');
+}
+const limRead = () => { const b = limBox(), i = b && b.querySelector('#lim-sh'); if (i && i.value.trim()) { const n = numOf(i.value); if (n > 0) LIM.limit = n; } };
+const limClose = () => { if (SHEET === 'lim') closeSheet(); else if (PANEL === 'lim') closePanel(); };
+Object.assign(AL_ACT, {
+  setmods: () => openPanel(SETSUB.setmods[0](), setModsHTML(), 'setmods'),
+  setrem: () => openPanel(SETSUB.setrem[0](), setRemHTML(), 'setrem'),
+  limopen: () => limOpen(),
+  limx: () => { limClose(); const b = $('#view [data-act="limopen"]'); if (b) b.focus(); },
+  limon: () => { limRead(); LIM.on = !LIM.on; limRe('[data-act="limon"]'); },
+  limsug2: () => { LIM.on = true; LIM.limit = limSuggest(); limRe('[data-act="limsave"]'); },
+  limsave: () => {
+    const b = limBox(), i = b && b.querySelector('#lim-sh'); if (!LIM || !i) return;
+    if (LIM.on) {
+      const n = i.value.trim() ? numOf(i.value) : (SET.hideAmt ? LIM.limit : NaN);
+      if (!(n > 0)) { i.focus(); toast(L('Isi batas harian, misalnya 150rb', 'Enter a daily limit, e.g. 150k')); return; }
+      SET.daily = { on: true, limit: n }; limClose(); applySet(); toast(L('Batas harian ', 'Daily limit ') + rp(n));
+    } else { SET.daily.on = false; limClose(); applySet(); toast(L('Batas harian dimatikan', 'Daily limit turned off')); }
+    const o = $('#view [data-act="limopen"]'); if (o) o.focus();
+  }
+});
+
 /* ---------- render + navigasi ---------- */
 function render() {
   if (V !== 'hari-ini' && !on(V)) { V = 'hari-ini'; setHash('hari-ini'); }
@@ -4827,7 +4959,7 @@ function budHTML() {
 const okPill = APP ? '<span class="pill">Nanti</span>' : `<span class="pill">${'CHECK'}Tersambung</span>`;
 const THEMES = [['auto', 'Otomatis'], ['dark', 'Gelap'], ['light', 'Terang']];
 const themeSeg = cls => `<div class="seg ${cls}" role="group" aria-label="Tema">${THEMES.map(([k, n]) => `<button type="button" data-act="theme" data-k="${k}" aria-pressed="${SET.theme === k}">${n}</button>`).join('')}</div>`;
-function settingsHTML() {
+function settingsHTMLv317() {
   return `<section class="pn-sec"><h3>${L('Bahasa', 'Language')}</h3>${langSeg('')}<p class="hint">${L('Halaman dimuat ulang setelah ganti bahasa.', 'The page reloads after you switch.')}</p></section><section class="pn-sec"><h3>Tema</h3>${themeSeg('')}<p class="hint">Otomatis mengikuti mode gelap atau terang di HP dan laptop.</p></section><section class="pn-sec"><h3>${L('Palet warna', 'Color palette')}</h3>${palSeg('')}<p class="hint">${L('Netral (bawaan): hitam dan abu netral, aksen biru. Planner: hitam kebiruan dengan biru dan teal. Hijau: hitam netral dengan aksen hijau.', 'Neutral (default): neutral black and grey with blue accents. Planner: blue-black with blue and teal. Green: neutral black with green accents.')}</p></section>
   <section class="pn-sec"><h3>Integrasi</h3><div>
     ${APP ? `<div class="set">${ico('cloud')}<div><b>Akun Google</b><small>${G.email ? esc(G.email) + ' · ' + esc(gStText()) : 'Belum masuk. Data hanya di HP ini'}</small></div><button class="btn btn-quiet btn-sm" type="button" data-act="gpanel">${G.email ? 'Atur' : 'Masuk'}</button></div>`
@@ -4865,6 +4997,7 @@ function applySet(focusSel) {
   const tc = $('#tgchip'); tc.dataset.on = tgOn(); tc.innerHTML = ico('tg') + `<span>${tgOn() ? 'Telegram tersambung' : 'Telegram · ' + L('Segera hadir', 'Coming soon')}</span>`;
   $('#by').textContent = tgOn() ? 'Telegram · Sheets · Calendar' : 'Sheets · Calendar';
   if ((PANEL === 'set' || PANEL === 'tg') && $('#panel').classList.contains('open')) { const b = $('#panel-b'), y = b.scrollTop; b.innerHTML = PANEL === 'tg' ? tgHTML() : settingsHTML(); b.scrollTop = y; }
+  if (SETSUB[PANEL] && $('#panel').classList.contains('open')) { const b = $('#panel-b'), y = b.scrollTop; b.innerHTML = SETSUB[PANEL][1](); b.scrollTop = y; }
   if ((PANEL === 'rut' || PANEL === 'bud') && $('#panel').classList.contains('open')) { const b = $('#panel-b'), y = b.scrollTop; b.innerHTML = PANEL === 'rut' ? rutHTML() : budHTML(); b.scrollTop = y; }
   renderOnb();
   renderQC();
