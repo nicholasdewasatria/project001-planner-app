@@ -1797,7 +1797,7 @@ let uid = 100; const nid = () => ++uid;
 
 /* ---------- pengaturan tampilan (disimpan di browser ini) ---------- */
 const MODS = [
-  ['jadwal', 'Jadwal', 'today', 'Dari Google Calendar, di Hari ini dan ringkasan pagi'],
+  ['jadwal', 'Jadwal', 'today', L('Acara dan rapat, tampil di Beranda', 'Events and meetings, shown on Home')],
   ['kalender', 'Kalender', 'month', 'Tampilan bulanan dan yang akan datang'],
   ['todo', 'To-do', 'check', 'Menu To-do, pengingat, dan Lewat tenggat'],
   ['catatan', 'Catatan', 'note', 'Menu Catatan dan catatan terbaru'],
@@ -2063,7 +2063,7 @@ function parseWhen(text) {
   if ((m = low.match(/\s((?:at\s)?(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.))(?=[\s,.]|$)/)) || (m = low.match(/\s((?:at|by)\s(\d{1,2})(?:[:.](\d{2}))?)(?=[\s,.]|$)/)) || (m = low.match(/\s((?:jam|pukul)\s*(\d{1,2})(?:[:.](\d{2}))?(?:\s*(pagi|siang|sore|malam))?)/)) || (m = low.match(/\s((\d{1,2})(?:[:.](\d{2}))?\s*(pagi|siang|sore|malam))\b/)) || (m = low.match(/\s((\d{1,2})[:.](\d{2}))\s/))) {
     h = +m[2]; mi = +(m[3] || 0); const p = m[4];
     if (p === 'siang' && h < 11) h += 12; if ((p === 'sore' || p === 'malam') && h < 12) h += 12;
-    if (p && p[0] === 'p' && h < 12) h += 12; if (p && p[0] === 'a' && h === 12) h = 0;
+    if (p && /^p.?m/.test(p) && h < 12) h += 12; if (p && /^a.?m/.test(p) && h === 12) h = 0;
     if (h < 24 && mi < 60) { hasTime = true; rm.push(m[1]); }
   }
   if (off === null && !hasTime) return null;
@@ -2175,18 +2175,18 @@ function qcGuess(text, force) {
   if (fp) { const key = fp[1].trim().toLowerCase(), fdr = (S.noteFolders || []).find(x => x.name.toLowerCase() === key) || (['ide', 'inspirasi', 'idea'].includes(key) ? (S.noteFolders || []).find(x => x.id === 'ins' || x.name.toLowerCase() === 'inspirasi' || x.name.toLowerCase() === 'inspiration') : null); if (fdr) return { k: 'note', text: fp[2], fd: fdr.id }; }
   const habit = t.match(/^\s*(?:tolong\s+)?(?:(?:buat|bikin|tambah|add|create|start)\w*\s+)?(?:a\s+)?(?:new\s+)?(?:habit|kebiasaan|rutinitas|routine)(?:\s+baru)?\b\s*:?\s*(.*)$/i);
   if (habit) return { k: 'habit', raw: habit[1] };
-  const isRem = REM_RE.test(t), money = !/^catat\b/i.test(t) && parseAmt(t);
+  const isRem = REM_RE.test(t), money = !/^(catat|note)\b/i.test(t) && parseAmt(t);
   if (money && !money.bare && !isRem) return { k: 'tx', amt: money };
   if (isRem) return { k: 'todo', w: parseWhen(t), rem: true, today: force === 'todo-today' };
   if (force === 'todo' || force === 'todo-today') return { k: 'todo', w: parseWhen(t), today: force === 'todo-today' };
   if (force === 'note') return { k: 'note', text: t.replace(/^catat:?\s*/i, ''), fd: NF !== 'semua' ? NF : null };
-  if (/^catat\b/.test(l)) return { k: 'note', text: t.replace(/^catat:?\s*/i, '') };
+  if (/^(catat|note|ide|idea)\b/.test(l)) return { k: 'note', text: t.replace(/^(catat|note):?\s*/i, '') };
+  if (CMD_BARE.test(l)) return { k: 'cmd' };
   const w = parseWhen(t); let amt = parseAmt(t);
   if (amt && amt.bare && catOf(t).cat === 'Lainnya') amt = null;
   if (amt && !(w && w.hasTime)) return { k: 'tx', amt };
-  if (w && w.hasTime && !/^(ingatkan|ingetin|follow)/.test(l)) return { k: 'event', w };
-  if (/^(ingatkan|ingetin|todo|to-do|tugas)\b|follow up|jangan lupa/.test(l) || w) return { k: 'todo', w };
-  return { k: 'note', text: t.replace(/^catat:?\s*/i, '') };
+  const qk = qcTail(t, w); if (qk === 'event') return { k: 'event', w }; if (qk === 'note') return { k: 'note', text: t };
+  return { k: 'todo', w };
 }
 function qcPrev() {
   const el = $('#qc-prev'), inp = $('#qc-in'), sg = $('#qc-sugg'); if (!el || !inp) return;
@@ -2200,7 +2200,7 @@ function qcPrev() {
     rows = row('Judul', esc(title)) + row('Kapan', due ? (w && w.hasTime ? when(due) : dayLabel(due)) : 'Tanpa tenggat') + (g.rem || REM_RE.test(t) ? row('Pengingat', 'Ya') : ''); }
   if (k === 'event') { const w = g.w || parseWhen(t);
     if (!w) { rows = row('Waktu', '<span class="qp-w">Belum ada. Tambahkan, mis. besok jam 10</span>'); ok = false; }
-    else rows = row('Judul', esc(w.title)) + row('Waktu', `${dayLabel(w.date)}, ${hm(w.date)}–${hm(new Date(w.date.getTime() + w.dur * 60000))}`) + row('Masuk ke', 'Google Calendar'); }
+    else rows = row('Judul', esc(w.title)) + row('Waktu', `${dayLabel(w.date)}, ${hm(w.date)}–${hm(new Date(w.date.getTime() + w.dur * 60000))}`) + row('Masuk ke', calWhere()); }
   if (k === 'tx') { const a = g.amt || parseAmt(t);
     if (!a) { rows = row('Jumlah', '<span class="qp-w">Belum ada. Tambahkan, mis. 25rb</span>'); ok = false; extra = '<button class="lnk small" type="button" data-act="uopen">Pakai papan angka</button>'; }
     else { const c = catOf(t), note = cap(t.replace(a.m, ' ').replace(/\s+/g, ' ').trim() || c.cat);
@@ -2269,18 +2269,17 @@ function handle(text, src = 'Telegram', force = null) {
     if (/^\/?(batas|limit)\b/.test(l)) return limitReply(t.replace(/^\/?limit/i, '/batas'));
     if (/^\/?streak\b/.test(l)) return streakReply();
     if (/^\/?(mendatang|minggu ini|upcoming)\b/.test(l)) return upcomingReply();
-    if (/^\/?budget|sisa budget|budget\b/.test(l)) return budgetReply(l);
-    if (/^\/?(fokus|focus)\b/.test(l)) { const task = t.replace(/^\/?(fokus|focus)\s*/i, '') || T.task || 'Tanpa judul'; startTimer('fokus', task, true); return; }
-    if (/^\/?(cari|search)\b/.test(l)) return searchReply(t.replace(/^\/?(cari|search)\s*/i, ''));
+    if (/^\/?budget\b|sisa budget/.test(l)) return budgetReply(l);
+    if (/^\/(fokus|focus)\b/.test(l)) { const task = t.replace(/^\/?(fokus|focus)\s*/i, '') || T.task || 'Tanpa judul'; startTimer('fokus', task, true); return; }
+    if (/^\/(cari|search)\b/.test(l)) return searchReply(t.replace(/^\/?(cari|search)\s*/i, ''));
     if (/^=/.test(t)) { try { const v = calc(t.slice(1)); botSay(`<code>${esc(t.slice(1))}</code> = <b>${fmtN(v)}</b>`); } catch (e) { botSay('Belum bisa saya hitung. Contoh yang bisa: <code>=15jt/12</code>, <code>=35rb*3</code>, <code>=250rb*10%</code>.'); } return; }
-    if (/^(catat|note)\b/.test(l)) return addNote(t.replace(/^(catat|note):?\s*/i, ''));
+    if (/^(catat|note|ide|idea)\b/.test(l)) return addNote(t.replace(/^(catat|note):?\s*/i, ''));
     const w = parseWhen(t);
     let amt = parseAmt(t);
     if (amt && amt.bare && catOf(t).cat === 'Lainnya') amt = null; /* angka polos tanpa rb/jt hanya uang kalau ada kata kategori */
     if (amt && !(w && w.hasTime)) return addTx(t, amt);
-    if (w && w.hasTime && !/^(ingatkan|ingetin|follow|remind|todo|to-do|task)/.test(l)) return addEvent(w);
-    if (/^(ingatkan|ingetin|todo|to-do|tugas|task|remind)\b|follow up|jangan lupa|don'?t forget/.test(l) || w) return addTodo(t, w);
-    return addNote(t.replace(/^catat:?\s*/i, ''));
+    const qk = qcTail(t, w); if (qk === 'event') return addEvent(w); if (qk === 'note') return addNote(t);
+    return addTodo(t, w);
   });
 }
 function help() {
@@ -2337,17 +2336,17 @@ function addTodo(text, w, today, rem) {
   const td = { id: nid(), text: title, due, done: false, at: new Date(), src: SRC, ...(!w && today ? { allDay: true } : {}), ...(rem ? { rem: true } : {}) };
   S.todos.push(td); refresh();
   if (rem) {
-    botSay(due ? `Pengingat dibuat: <b>${esc(title)}</b><br>${td.allDay ? dayLabel(due) : when(due)} · notifikasi lewat ${tgOn() ? 'Telegram dan ' : ''}Google Calendar.${hiddenNote('todo', 'To-do')}` : `Pengingat dibuat: <b>${esc(title)}</b><br>Belum ada waktu. Kapan diingatkan?`, due ? [[{ t: 'Batalkan', a: 'deltodo:' + td.id }]] : [[{ t: 'Besok 09:00', a: 'todoTomorrow:' + td.id }, { t: 'Batalkan', a: 'deltodo:' + td.id }]]);
+    botSay(due ? `Pengingat dibuat: <b>${esc(title)}</b><br>${td.allDay ? dayLabel(due) : when(due)}${remTxt()}${hiddenNote('todo', 'To-do')}` : `Pengingat dibuat: <b>${esc(title)}</b><br>Belum ada waktu. Kapan diingatkan?`, due ? [[{ t: 'Batalkan', a: 'deltodo:' + td.id }]] : [[{ t: 'Besok 09:00', a: 'todoTomorrow:' + td.id }, { t: 'Batalkan', a: 'deltodo:' + td.id }]]);
     toast('Pengingat dibuat'); return;
   }
-  botSay(`To-do baru: <b>${esc(title)}</b>${due ? (td.allDay ? `<br>${dayLabel(due)}` : `<br>Tenggat: ${when(due)}${tgOn() ? '' : '<br><span class="muted">Pengingat muncul lewat notifikasi Google Calendar di HP.</span>'}`) : '<br>Tanpa tenggat.'}${hiddenNote('todo', 'To-do')}`, [[{ t: 'Ingatkan besok 09:00', a: 'todoTomorrow:' + td.id }, { t: 'Batalkan', a: 'deltodo:' + td.id }]]);
+  botSay(`To-do baru: <b>${esc(title)}</b>${due ? (td.allDay ? `<br>${dayLabel(due)}` : `<br>Tenggat: ${when(due)}${tgOn() || !calOn('td') ? '' : '<br><span class="muted">Pengingat muncul lewat notifikasi Google Calendar di HP.</span>'}`) : '<br>Tanpa tenggat.'}${hiddenNote('todo', 'To-do')}`, [[{ t: 'Ingatkan besok 09:00', a: 'todoTomorrow:' + td.id }, { t: 'Batalkan', a: 'deltodo:' + td.id }]]);
   toast('To-do baru masuk ke Hari ini');
 }
 function addEvent(w) {
   const e = { id: nid(), title: w.title, start: w.date, end: new Date(w.date.getTime() + w.dur * 60000), cal: 'Life OS' };
   S.events.push(e); refresh();
-  botSay(`Masuk Google Calendar: <b>${esc(e.title)}</b><br>${dayLabel(e.start)}, ${hm(e.start)}–${hm(e.end)}. Pengingat 10 menit sebelumnya.${hiddenNote('jadwal', 'Jadwal')}`, [[{ t: 'Lihat jadwal', a: 'go:hari-ini' }, { t: 'Batalkan', a: 'delevent:' + e.id }]]);
-  toast('Jadwal baru masuk ke Google Calendar');
+  botSay(`${calOn('ev') ? 'Masuk Google Calendar:' : L('Jadwal baru:', 'New event:')} <b>${esc(e.title)}</b><br>${dayLabel(e.start)}, ${hm(e.start)}–${hm(e.end)}. ${evRemTxt()}${hiddenNote('jadwal', 'Jadwal')}`, [[{ t: 'Lihat jadwal', a: 'go:hari-ini' }, { t: 'Batalkan', a: 'delevent:' + e.id }]]);
+  toast(calOn('ev') ? 'Jadwal baru masuk ke Google Calendar' : L('Jadwal baru tersimpan', 'New event saved'));
 }
 function addTx(t, amt) {
   const c = catOf(t);
@@ -2359,8 +2358,8 @@ function addTx(t, amt) {
   if (c.type === 'out' && BUDGET[c.cat]) { const left = BUDGET[c.cat] - spent(c.cat); extra = `<br>Sisa budget ${c.cat.toLowerCase()}: <b>${rp(left)}</b>${left < BUDGET[c.cat] * 0.15 ? ' (hampir habis)' : ''}`; }
   if (c.type === 'out' && inDaily(c.cat) && SET.daily.on) { const left = SET.daily.limit - todayOut(); extra += left >= 0 ? `<br>Jatah hari ini: sisa <b>${rp(left)}</b> dari ${rp(SET.daily.limit)}${left < SET.daily.limit * 0.15 ? ' · hampir habis' : ''}` : `<br><b>Batas harian terlewati ${rp(-left)}</b> (batas ${rp(SET.daily.limit)}).`; }
   extra += hiddenNote('keuangan', 'Keuangan');
-  botSay(`Tercatat: ${c.type === 'in' ? L('masuk', 'income') : c.cat} <b>${rp(amt.n)}</b> (${esc(note)}).<br>Disimpan ke Sheets › Transaksi.${extra}`, [[{ t: 'Ganti kategori', a: 'txcat:' + tx.id }, { t: 'Batalkan', a: 'deltx:' + tx.id }]]);
-  toast('Transaksi masuk ke Google Sheets');
+  botSay(`Tercatat: ${c.type === 'in' ? L('masuk', 'income') : c.cat} <b>${rp(amt.n)}</b> (${esc(note)}).<br>${stG() ? 'Disimpan ke Sheets › Transaksi.' : hereS()}${extra}`, [[{ t: 'Ganti kategori', a: 'txcat:' + tx.id }, { t: 'Batalkan', a: 'deltx:' + tx.id }]]);
+  toast(stG() ? 'Transaksi masuk ke Google Sheets' : L('Transaksi tersimpan', 'Transaction saved'));
 }
 function budgetReply(l) {
   const hit = Object.keys(BUDGET).find(k => l.includes(k.toLowerCase()));
@@ -2399,7 +2398,7 @@ function upcomingReply() {
 }
 function streakReply() {
   const names = routineNames();
-  if (!names.length) return botSay('Belum ada rutinitas. Contoh: <code>tiap hari 05:30 olahraga</code> (masuk Google Calendar sebagai Rutinitas).');
+  if (!names.length) return botSay('Belum ada rutinitas. Contoh: <code>tiap hari 05:30 olahraga</code>' + (calOn('hab') ? ' (masuk Google Calendar sebagai Rutinitas)' : '') + '.');
   botSay(`Streak rutinitas:<ul>${names.map(n => { const h = habitOf(n), s = streakOf(n), td = !!h.days[dk(day0())]; return `<li>${esc(n)}: <b>${s} hari</b> (rekor ${h.best})${td ? '' : ' · belum hari ini'}</li>`; }).join('')}</ul>`, [[{ t: 'Lihat jadwal', a: 'go:hari-ini' }]]);
 }
 function limitReply(t) {
@@ -2427,8 +2426,8 @@ function botAct(a, i) {
   if (k === 'note2todo') { const n = S.notes.find(x => x.id === id); if (n) { S.notes = S.notes.filter(x => x !== n); S.todos.push({ id: nid(), text: n.text, due: null, done: false, src: n.src }); refresh(); } return say('Sudah dipindah jadi to-do.'); }
   if (k === 'delnote') { S.notes = S.notes.filter(x => x.id !== id); refresh(); return say('Catatan dibatalkan.'); }
   if (k === 'deltodo') { S.todos = S.todos.filter(x => x.id !== id); refresh(); return say('To-do dibatalkan.'); }
-  if (k === 'delevent') { S.events = S.events.filter(x => x.id !== id); refresh(); return say('Jadwal dihapus dari Google Calendar.'); }
-  if (k === 'deltx') { S.tx = S.tx.filter(x => x.id !== id); refresh(); return say('Transaksi dibatalkan dan dihapus dari Sheets.'); }
+  if (k === 'delevent') { S.events = S.events.filter(x => x.id !== id); refresh(); return say(calOn('ev') ? 'Jadwal dihapus dari Google Calendar.' : L('Jadwal dihapus.', 'Event deleted.')); }
+  if (k === 'deltx') { S.tx = S.tx.filter(x => x.id !== id); refresh(); return say(stG() ? 'Transaksi dibatalkan dan dihapus dari Sheets.' : L('Transaksi dibatalkan dan dihapus.', 'Transaction undone and deleted.')); }
   if (k === 'todoTomorrow') { const t = S.todos.find(x => x.id === id); if (t) { t.due = at(1, 9); refresh(); } return say('Oke, saya ingatkan besok 09:00.'); }
   if (k === 'txcat') { renderChat(); return say('Pilih kategori:', [Object.keys(BUDGET).slice(0, 3).map(c => ({ t: c, a: `setcat:${id}|${c}` })), [...Object.keys(BUDGET).slice(3), 'Lainnya'].map(c => ({ t: c, a: `setcat:${id}|${c}` }))]); }
   if (k === 'setcat') { const [tid, c] = v.split('|'); const t = S.tx.find(x => x.id === +tid); if (t) { t.cat = c; t.type = 'out'; refresh(); } return say(`Kategori diganti jadi ${esc(c)}.`); }
@@ -2449,7 +2448,7 @@ function botAct(a, i) {
 
 /* ---------- pomodoro ---------- */
 const MODES = { fokus: { min: 25, label: 'Fokus' }, pendek: { min: 5, label: 'Istirahat' }, panjang: { min: 15, label: 'Istirahat panjang' } };
-const T = { mode: 'fokus', task: 'Update dokumentasi VM server dev', total: 1500, left: 1500, running: false, last: 0 };
+const T = { mode: 'fokus', task: APP ? '' : 'Update dokumentasi VM server dev', total: 1500, left: 1500, running: false, last: 0 };
 const speed = () => ($('#fast').checked ? 60 : 1);
 const fmtClock = s => { s = Math.max(0, Math.ceil(s)); return pad(Math.floor(s / 60)) + ':' + pad(s % 60); };
 const endAt = () => new Date(Date.now() + (T.left / speed()) * 1000);
@@ -2457,7 +2456,7 @@ function setMode(m) { T.mode = m; T.total = T.left = MODES[m].min * 60; T.runnin
 function startTimer(mode, task, fromBot) {
   setMode(mode); if (task) T.task = task; T.running = true; T.last = performance.now(); refresh();
   if (fromBot) {
-    if (mode === 'fokus') botSay(`Mulai fokus ${MODES.fokus.min} menit: <b>${esc(T.task)}</b><br>Selesai sekitar ${hm(endAt())}. Nanti saya kabari di sini.`, [[{ t: 'Jeda', a: 'pause' }, { t: 'Berhenti', a: 'stop' }]]);
+    if (mode === 'fokus') botSay(`Mulai fokus ${MODES.fokus.min} menit: <b>${esc(T.task || L('Tanpa judul', 'Untitled'))}</b><br>Selesai sekitar ${hm(endAt())}. Nanti saya kabari di sini.`, [[{ t: 'Jeda', a: 'pause' }, { t: 'Berhenti', a: 'stop' }]]);
     else botSay(`${MODES[mode].label} ${MODES[mode].min} menit. Selesai sekitar ${hm(endAt())}.`, [[{ t: 'Berhenti', a: 'stop' }]]);
   }
 }
@@ -2467,7 +2466,7 @@ function stopTimer() { setMode(T.mode === 'fokus' ? 'fokus' : 'fokus'); refresh(
 function timerDone() {
   beep();
   if (T.mode === 'fokus') {
-    S.sessions.push({ task: T.task || 'Tanpa judul', min: MODES.fokus.min, end: new Date() });
+    S.sessions.push({ task: T.task || L('Tanpa judul', 'Untitled'), min: MODES.fokus.min, end: new Date() });
     const n = todaySessions().length, long = n % 4 === 0;
     setMode(long ? 'panjang' : 'pendek'); refresh();
     botSay(`Fokus selesai: <b>${esc(T.task)}</b> (${MODES.fokus.min} menit).<br>Hari ini sudah ${n} sesi, total ${fmtDur(focusMin())}. ${long ? 'Waktunya istirahat panjang 15 menit.' : 'Istirahat 5 menit dulu?'}`, [[{ t: long ? 'Istirahat 15 menit' : 'Istirahat 5 menit', a: 'break:' + (long ? 'panjang' : 'pendek') }, { t: 'Lanjut fokus', a: 'again' }], [{ t: 'Cukup untuk hari ini', a: 'enough' }]]);
@@ -2535,7 +2534,7 @@ function vToday() {
   if (!showEv && !showTd) parts.push('<div class="empty"><b>Jadwal dan To-do disembunyikan</b>Tampilkan lagi lewat Pengaturan.</div>');
   else if (open.length) parts.push(sec('Hari ini', '', open.map(row).join('')));
   else if (items.length) parts.push(`<div class="tdone-all">${ico('check')}Semua beres untuk hari ini.</div>`);
-  else if (!late.length) parts.push(`<div class="empty"><b>Hari ini masih kosong</b>${showTd ? 'Tambah to-do lewat kolom di atas.' : ''}${isBlank() && showEv ? '<br><button class="btn btn-quiet btn-sm" type="button" data-act="rut" style="margin-top:var(--s-md)">Atur rutinitas harian</button>' : ''}</div>`);
+  else if (!late.length) parts.push(`<div class="empty"><b>Hari ini masih kosong</b>${showTd ? (isSm() ? L('Ketuk + di bawah untuk menambah to-do.', 'Tap + below to add a to-do.') : L('Tambah to-do lewat kolom Tulis cepat di atas.', 'Add a to-do from the Quick add box at the top.')) + (V === 'todo' ? qcBtn('todo') : '') : ''}${isBlank() && showEv ? '<br><button class="btn btn-quiet btn-sm" type="button" data-act="rut" style="margin-top:var(--s-md)">Atur rutinitas harian</button>' : ''}</div>`);
   const doneRows = [...done.map(row), ...doneOther.map(taskTodo)];
   if (doneRows.length) parts.push(`<section class="tsec"><button class="tsec-t" type="button" data-act="tdone" aria-expanded="${TDONE}">Selesai <span class="n">${doneRows.length}</span>${ico('chev', 'ic-s')}</button>${TDONE ? `<ul class="tlist">${doneRows.join('')}</ul>` : ''}</section>`);
   const foot = [showTd && '<button class="lnk small" type="button" data-go="todo">Semua to-do</button>', on('kalender') && '<button class="lnk small" type="button" data-go="kalender">Kalender</button>', showEv && '<button class="lnk small" type="button" data-act="rut">Rutinitas</button>'].filter(Boolean).join('');
@@ -2652,7 +2651,7 @@ function routinesOn(d) { const k = dk(d); return S.routines.filter(r => r.days.i
 function upcomingGroups(days) {
   const now = new Date(), end = at(days, 0), g = {};
   const add = (d, row) => { (g[dk(d)] = g[dk(d)] || []).push({ d, row }); };
-  if (on('jadwal')) S.events.filter(e => !isRoutine(e) && e.end > now && e.start < end).forEach(e => add(e.start, `<li class="row"><span class="tm">${hm(e.start)}<small>s.d. ${hm(e.end)}</small></span><div><span class="t1">${esc(e.title)}</span><span class="t2">${e.cal} · Google Calendar</span></div><span class="pill plain">Jadwal</span></li>`));
+  if (on('jadwal')) S.events.filter(e => !isRoutine(e) && e.end > now && e.start < end).forEach(e => add(e.start, `<li class="row"><span class="tm">${hm(e.start)}<small>s.d. ${hm(e.end)}</small></span><div><span class="t1">${esc(e.title)}</span><span class="t2">${calOn('ev') ? e.cal + ' · Google Calendar' : L('Jadwal', 'Event')}</span></div><span class="pill plain">Jadwal</span></li>`));
   if (on('todo')) S.todos.filter(t => !t.done && t.due && t.due >= day0() && t.due < end).forEach(t => add(t.due, `<li class="row"><span class="tm">${hm(t.due)}<small>tenggat</small></span><div><span class="t1">${esc(t.text)}</span><span class="t2">To-do${srcL(t.src)}</span></div><span class="pill plain">To-do</span></li>`));
   return Object.keys(g).sort().map(k => ({ k, items: g[k].sort((a, b) => a.d - b.d) }));
 }
@@ -2682,7 +2681,7 @@ function vCal() {
     <div class="chips">${filt.map(([k, l]) => `<button class="chip" type="button" data-act="cf" data-k="${k}" aria-pressed="${CF[k]}">${l}</button>`).join('')}</div>
     <div class="wd" aria-hidden="true">${['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(w => `<span>${w}</span>`).join('')}</div>
     <div class="grid7">${cells}</div>
-    <div class="legend"><span><b class="ev"></b>Jadwal</span><span><b class="td"></b>To-do</span><span><b class="late"></b>Lewat tenggat</span><span><b class="nt"></b>Catatan</span><span><svg class="ic"><use href="#i-check"/></svg>Semua rutinitas beres</span></div>`, 'f-surface', `<div class="f-head"><span class="src">${ico('today')}Jadwal dari Google Calendar · to-do dan catatan dari Sheets</span></div>`);
+    <div class="legend"><span><b class="ev"></b>Jadwal</span><span><b class="td"></b>To-do</span><span><b class="late"></b>Lewat tenggat</span><span><b class="nt"></b>Catatan</span><span><svg class="ic"><use href="#i-check"/></svg>Semua rutinitas beres</span></div>`, 'f-surface', `<div class="f-head"><span class="src">${ico('today')}${stG() ? 'Jadwal dari Google Calendar · to-do dan catatan dari Sheets' : L('Jadwal, to-do, dan catatan di HP ini', 'Events, to-dos, and notes on this device')}</span></div>`);
   const sd = keyDate(CSEL), it = itemsOn(sd), rs = on('jadwal') && sd <= now ? routinesOn(sd) : [];
   const isTodaySel = CSEL === todayK;
   const detail = folder(isTodaySel ? 'Hari ini' : dayFull(sd), `${isTodaySel ? `<p class="f-cap" style="margin-bottom:var(--s-sm)">${dayFull(sd)}</p>` : ''}
@@ -2786,7 +2785,7 @@ function padSave() {
   if (it) { it.sk = [...new Set([...(it.sk || []), sk.id])]; render(); reopenItem(at); toast(`Coretan dilampirkan ke ${at.k === 'note' ? 'catatan' : 'to-do'}`); return; }
   NT = 'coretan';
   if (V !== 'catatan') go('catatan'); else render();
-  toast(`Tersimpan ke Drive: ${title}.png${sk.bg ? ' + foto' : ''} (simulasi)`);
+  toast(APP ? (gOn() ? L(`Tersimpan, ikut ke Drive: ${title}.png`, `Saved, also to Drive: ${title}.png`) : L(`Coretan tersimpan: ${title}`, `Sketch saved: ${title}`)) : `Tersimpan ke Drive: ${title}.png${sk.bg ? ' + foto' : ''} (simulasi)`);
 }
 (() => {
   const cv = padCv();
@@ -2849,7 +2848,7 @@ function vTodo() {
   let doneH = '';
   if (TDF === 'selesai') doneH = doneL.length ? `<section class="tsec"><ul class="tlist">${doneL.slice(0, 50).map(taskTodo).join('')}</ul></section>` : '';
   else if (TDF === 'semua' && doneL.length) doneH = `<section class="tsec"><button class="tsec-t" type="button" data-act="tdall" aria-expanded="${TDALL}">Selesai <span class="n">${doneL.length}</span>${ico('chev', 'ic-s')}</button>${TDALL ? `<ul class="tlist">${doneL.slice(0, 30).map(taskTodo).join('')}</ul>` : ''}</section>`;
-  const none = !open.length && !doneL.length ? '<div class="empty" style="margin-top:var(--s-lg)"><b>Belum ada to-do</b>Tambah lewat kolom di atas, misalnya: kirim laporan jumat 15:00.</div>'
+  const none = !open.length && !doneL.length ? '<div class="empty" style="margin-top:var(--s-lg)"><b>Belum ada to-do</b>' + wHint('todo') + '</div>'
     : !secs && !doneH ? '<div class="empty" style="margin-top:var(--s-lg)"><b>Kosong untuk saringan ini</b>Coba saringan lain.</div>' : '';
   return `<div class="focus-col"><div class="vh"><div><h1>To-do</h1><p class="lead">${open.length} terbuka${late.length ? ' · ' + late.length + ' terlambat' : ''}</p></div></div>${tdvSeg()}${seg}${secs}${doneH}${none}</div>`;
 }
@@ -2870,7 +2869,7 @@ function todoHTML(t) {
     <div class="field"><label class="lab" for="td-due">Tenggat <small>${t.due ? 'sekarang ' + when(t.due).toLowerCase() : 'belum ada'}</small></label><input class="inp" id="td-due" placeholder="besok 10:00, jumat 15:00" autocomplete="off"><div class="chips">${Q.map(([n, q]) => `<button type="button" class="chip" data-act="tdq" data-q="${q}">${n}</button>`).join('')}</div></div>
     <div class="acts"><button class="btn btn-primary btn-sm">Simpan</button><button type="button" class="btn btn-quiet btn-sm" data-act="toggle" data-id="${t.id}">${t.done ? 'Batal selesai' : 'Tandai selesai'}</button><button type="button" class="btn btn-quiet btn-sm" data-act="tddel" data-id="${t.id}">Hapus</button></div>
   </form>
-  <dl class="kv"><dt>Dari</dt><dd>${t.src}</dd><dt>Disimpan di</dt><dd>Google Sheets › Todo</dd>${t.due && !t.done ? `<dt>Pengingat</dt><dd>Notifikasi Google Calendar${tgOn() ? ' dan Telegram' : ''}</dd>` : ''}${t.done && t.doneAt ? `<dt>Selesai</dt><dd>${when(t.doneAt)}</dd>` : ''}</dl>
+  <dl class="kv"><dt>Dari</dt><dd>${t.src}</dd><dt>Disimpan di</dt><dd>${stG() ? 'Google Sheets › Todo' : L('HP ini', 'This device')}</dd>${t.due && !t.done && (calOn('td') || tgOn()) ? `<dt>Pengingat</dt><dd>Notifikasi Google Calendar${tgOn() ? ' dan Telegram' : ''}</dd>` : ''}${t.done && t.doneAt ? `<dt>Selesai</dt><dd>${when(t.doneAt)}</dd>` : ''}</dl>
   ${attachHTML('todo', t)}`;
 }
 let NT = 'catatan'; /* tab Catatan | Coretan */
@@ -2881,8 +2880,8 @@ function notesHead() {
 function vSketches() {
   const list = S.sketches.slice().sort((a, b) => b.at - a.at);
   const cards = list.map(k => `<button class="sk" type="button" data-act="padopen" data-id="${k.id}"><img src="${k.png || (k.png = padPng(k))}" alt="Coretan: ${esc(k.title)}"><span class="t1">${esc(k.title)}</span><span class="t2">${when(k.at)}${k.tags.length ? ' · ' + k.tags.map(t => '#' + esc(t)).join(' ') : ''}${k.bg ? ' · foto' : ''}${(() => { const u = [...S.notes, ...S.todos].filter(x => x.sk && x.sk.includes(k.id)).length; return u ? ` · terlampir di ${u}` : ''; })()}</span></button>`).join('');
-  return folder(`Coretan<span class="cnt">${list.length}</span>`, `<div class="f-head"><span class="src">${ico('folder')}Drive › project001-Planner/Coretan</span><div class="acts"><button class="btn btn-quiet btn-sm" type="button" data-act="padphotonew">${ico('camera', 'ic-s')}Dari foto</button><button class="btn btn-primary btn-sm" type="button" data-act="padnew">Coretan baru</button></div></div>
-    ${list.length ? `<div class="sk-grid">${cards}</div>` : '<div class="empty"><b>Belum ada coretan</b>Buat diagram, sketsa, atau corat-coret ide. Gambarnya disimpan sebagai PNG di Drive.</div>'}`);
+  return folder(`Coretan<span class="cnt">${list.length}</span>`, `<div class="f-head"><span class="src">${ico('folder')}${stG() ? 'Drive › project001-Planner/Coretan' : L('Di HP ini', 'On this device')}</span><div class="acts"><button class="btn btn-quiet btn-sm" type="button" data-act="padphotonew">${ico('camera', 'ic-s')}Dari foto</button><button class="btn btn-primary btn-sm" type="button" data-act="padnew">Coretan baru</button></div></div>
+    ${list.length ? `<div class="sk-grid">${cards}</div>` : '<div class="empty"><b>Belum ada coretan</b>' + (stG() ? 'Buat diagram, sketsa, atau corat-coret ide. Gambarnya disimpan sebagai PNG di Drive.' : L('Buat diagram, sketsa, atau corat-coret ide. Tersimpan di HP ini.', 'Draw diagrams, sketches, or doodle ideas. Saved on this device.')) + '</div>'}`);
 }
 function vNotes() {
   if (NT === 'coretan') return notesHead() + vSketches();
@@ -2898,7 +2897,7 @@ function renderNoteList() {
   const el = $('#n-list'); if (!el) return;
   const q = NQ.toLowerCase().replace('#', '').trim();
   const list = S.notes.filter(n => (NF === 'semua' || (NF === 'none' ? !n.fd || !fdName(n.fd) : n.fd === NF)) && (!q || n.text.toLowerCase().includes(q) || n.tags.some(t => t.includes(q))));
-  el.innerHTML = list.map(noteRow).join('') || (q ? '<li><div class="empty"><b>Tidak ada yang cocok</b>Coba kata lain.</div></li>' : `<li><div class="empty"><b>${NF !== 'semua' && fdName(NF) ? 'Folder ' + esc(fdName(NF)) + ' masih kosong' : 'Belum ada catatan'}</b>Ketik di kolom atas. Dari halaman mana pun bisa juga: <code>ide: …</code></div></li>`);
+  el.innerHTML = list.map(noteRow).join('') || (q ? '<li><div class="empty"><b>Tidak ada yang cocok</b>Coba kata lain.</div></li>' : `<li><div class="empty"><b>${NF !== 'semua' && fdName(NF) ? 'Folder ' + esc(fdName(NF)) + ' masih kosong' : 'Belum ada catatan'}</b>${wHint('note')}</div></li>`);
 }
 
 function vMoney() {
@@ -2921,7 +2920,7 @@ function vMoney() {
     <div class="field"><label class="lab" for="tx-note">Catatan</label><input class="inp" id="tx-note" placeholder="Nasi padang" autocomplete="off"></div></div>
     ${TXT === 'out' ? `<div class="field"><span class="lab">Kategori</span><div class="chips">${[...Object.keys(BUDGET), 'Lainnya'].map(c => `<button type="button" class="chip" data-act="txcat" data-c="${c}" aria-pressed="${TXC === c}">${c}</button>`).join('')}</div></div>` : ''}
     <div class="acts"><button class="btn btn-primary">Simpan ke Sheets</button><span class="hint" id="tx-hint"></span></div></form>`);
-  const bud = folder('Budget per kategori', `<div class="f-head"><span class="src">${ico('sheet')}Sheets › Budget</span><button class="lnk small" type="button" data-act="bud">Atur budget</button></div>${Object.keys(BUDGET).map(budgetRow).join('') || '<div class="empty"><b>Belum ada budget</b>Atur budget per kategori supaya sisa dan batas harian bisa dihitung.</div>'}`);
+  const bud = folder('Budget per kategori', `<div class="f-head"><span class="src">${ico('sheet')}${stG() ? 'Sheets › Budget' : L('Di HP ini', 'On this device')}</span><button class="lnk small" type="button" data-act="bud">Atur budget</button></div>${Object.keys(BUDGET).map(budgetRow).join('') || '<div class="empty"><b>Belum ada budget</b>Atur budget per kategori supaya sisa dan batas harian bisa dihitung.</div>'}`);
   const week = folder('Pengeluaran 7 hari', `<div class="week">${days.map(x => `<div class="d"><div class="col-b ${isToday(x.d) ? 'today' : ''}" style="height:${Math.max(2, x.v / mx * 100)}%">${x.v && !SET.hideAmt ? `<span>${x.v >= 1e6 ? (x.v / 1e6).toLocaleString(LOC, { maximumFractionDigits: 1 }) + L('jt', 'M') : Math.round(x.v / 1e3) + L('rb', 'k')}</span>` : ''}</div><span class="lbl ${isToday(x.d) ? 'today' : ''}">${DAYS_T[x.d.getDay()].slice(0, 3)}</span></div>`).join('')}</div>`);
   const tx = folder('Transaksi', `<div class="f-head"><div class="chips">${['semua', 'keluar', 'masuk'].map(f => `<button class="chip" data-act="txf" data-f="${f}" aria-pressed="${TXF === f}">${cap(f)}</button>`).join('')}</div></div>
     <ul class="rows">${list.map(t => `<li class="row"><span class="tm" style="min-width:4.5rem">${dayLabel(t.at).replace(/^(\w+), /, '')}<small>${hm(t.at)}</small></span><div><span class="t1">${esc(t.note)}</span><span class="t2">${t.cat}${srcL(t.src)}</span></div><b class="num${t.type === 'in' ? ' amt-in' : ''}" style="font-weight:500;white-space:nowrap">${t.type === 'in' ? '+' : '−'}${rp(t.amt)}</b></li>`).join('') || '<li><div class="empty"><b>Belum ada transaksi</b>Catat di samping atau lewat Tulis cepat: gaji 8jt, makan 35rb.</div></li>'}</ul>`, 'f-surface');
@@ -2940,7 +2939,7 @@ function vCalc() {
   if (CT === 'biasa') {
     const K = [['C', 'fn'], ['⌫', 'fn'], ['%', 'op'], ['÷', 'op'], ['7'], ['8'], ['9'], ['×', 'op'], ['4'], ['5'], ['6'], ['−', 'op'], ['1'], ['2'], ['3'], ['+', 'op'], ['000'], ['0'], [','], ['=', 'eq']];
     body = `<div class="calc-wrap">${folder('Kalkulator', `<div class="disp"><div class="ex" id="c-ex">${esc(CEX) || '&nbsp;'}</div><div class="res" id="c-res">${esc(CRES)}</div></div><div class="keys">${K.map(([k, c]) => `<button type="button" class="${c || ''}" data-key="${k}">${k}</button>`).join('')}</div>`)}
-    ${folder('Tips', `<ul class="rows"><li class="row" style="grid-template-columns:1fr"><div><span class="t1">Boleh pakai rb dan jt</span><span class="t2">Ketik di keyboard: 15jt/12 atau 35rb*3 lalu Enter.</span></div></li><li class="row" style="grid-template-columns:1fr"><div><span class="t1">Sama di Tulis cepat</span><span class="t2">Ketik =15jt/12 di kolom paling atas, jawabannya langsung.</span></div></li><li class="row" style="grid-template-columns:1fr"><div><span class="t1">Persen</span><span class="t2">250rb*10% = 25.000</span></div></li></ul>`)}</div>`;
+    ${folder('Tips', `<ul class="rows"><li class="row" style="grid-template-columns:1fr"><div><span class="t1">Boleh pakai rb dan jt</span><span class="t2">Ketik di keyboard: 15jt/12 atau 35rb*3 lalu Enter.</span></div></li><li class="row" style="grid-template-columns:1fr"><div><span class="t1">Sama di Tulis cepat</span><span class="t2">${L('Ketik =15jt/12 di Tulis cepat, jawabannya langsung.', 'Type =15jt/12 in Quick add for an instant answer.')}</span></div></li><li class="row" style="grid-template-columns:1fr"><div><span class="t1">Persen</span><span class="t2">250rb*10% = 25.000</span></div></li></ul>`)}</div>`;
   } else if (CT === 'cicilan') {
     body = toolForm('cicilan', [['c-p', 'Pokok pinjaman', '15jt'], ['c-r', 'Bunga per bulan (%)', '1'], ['c-n', 'Tenor (bulan)', '12']], '<div class="field"><span class="lab">Cara hitung bunga</span><div class="seg" role="group"><button type="button" data-act="cmode" data-m="flat" aria-pressed="' + (CM === 'flat') + '">Flat</button><button type="button" data-act="cmode" data-m="anuitas" aria-pressed="' + (CM === 'anuitas') + '">Anuitas</button></div></div>');
   } else if (CT === 'bagi') {
@@ -3045,7 +3044,7 @@ function finishEarly() {
   const el = Math.floor((T.total - T.left) / 60);
   const ti = $('#task-in'); if (ti && ti.value.trim()) T.task = ti.value.trim();
   if (el < 1) { setMode('fokus'); refresh(); toast('Belum sampai 1 menit, sesi tidak dicatat'); return; }
-  const s = { task: T.task || 'Tanpa judul', min: el, end: new Date() }; S.sessions.push(s);
+  const s = { task: T.task || L('Tanpa judul', 'Untitled'), min: el, end: new Date() }; S.sessions.push(s);
   setMode('pendek'); refresh();
   toast(`Fokus ${el} menit tercatat`, () => { S.sessions = S.sessions.filter(x => x !== s); refresh(); });
 }
@@ -3650,7 +3649,7 @@ function npCard(ss, n, brk, mid) {
     <div class="seg seg-s fz-mode" role="group" aria-label="Mode">${Object.entries(MODES).map(([k, m]) => `<button type="button" data-act="mode" data-mode="${k}" aria-pressed="${T.mode === k}">${k === 'panjang' ? L('Panjang', 'Long') : k === 'pendek' ? L('Istirahat', 'Break') : L('Fokus', 'Focus')} ${m.min}</button>`).join('')}</div>
     ${vinyl(brk)}
     <p class="np-clock"><span data-clock>${fmtClock(T.left)}</span></p>
-    <div class="np-meta"><label class="np-lab" for="task-in">${brk ? L('Setelah istirahat lanjut', 'After the break') : L('Sedang dikerjakan', 'Working on')}</label><input class="np-task" id="task-in" value="${esc(T.task)}" placeholder="${L('Tulis tugasnya', 'Name the task')}" autocomplete="off"><span class="np-sub">${brk ? MODES[T.mode].label : L(`Sesi ke-${ss.length + 1} hari ini`, `Session ${ss.length + 1} today`)} · <span data-end>${fzState()}</span></span></div>
+    <div class="np-meta"><label class="np-lab" for="task-in">${brk ? L('Setelah istirahat lanjut', 'After the break') : L('Sedang dikerjakan', 'Working on')}</label><input class="np-task" id="task-in" value="${esc(T.task)}" placeholder="${L('Sedang mengerjakan apa?', 'What are you working on?')}" autocomplete="off"><span class="np-sub">${brk ? MODES[T.mode].label : L(`Sesi ke-${ss.length + 1} hari ini`, `Session ${ss.length + 1} today`)} · <span data-end>${fzState()}</span></span></div>
     <div class="np-prog"><div class="np-bar"><i data-prog style="width:${p}%"></i></div><div class="np-time"><span data-elapsed>${fmtClock(T.total - T.left)}</span><span>−<span data-clock>${fmtClock(T.left)}</span></span></div></div>
     <div class="np-ctl">
       <button class="np-sm" type="button" data-act="reset" aria-label="${L('Ulang dari awal', 'Restart')}" ${mid ? '' : 'disabled'}>${ico('undo')}</button>
@@ -4336,6 +4335,46 @@ document.addEventListener('input', e => { const t = e.target; if (t && t.matches
 document.addEventListener('compositionend', e => { const t = e.target; if (t && t.matches && t.matches('[data-money]')) { moneyInput(t, null); t.dispatchEvent(new Event('input', { bubbles: true })); } }, true);
 document.addEventListener('focusin', e => { const t = e.target; if (t && t.matches && t.matches('[data-money]')) t._mv = t.value; }, true);
 
+/* ---------- v3.16 tebakan Tulis cepat + petunjuk tulis sesuai layar + teks penyimpanan jujur sesuai login ---------- */
+/* Google aktif? PWA = sudah login. Prototipe = simulasi tersambung (data contoh). */
+function stG() { return APP ? gOn() : true; }
+/* k = 'ev' | 'td' | 'hab': Calendar menerima jenis itu (login + Calendar nyala + jenis nyala) */
+function calOn(k) { return stG() && !!SET.cal && SET.cal.on !== false && SET.cal[k] !== false; }
+function hereS() { return L('Tersimpan di HP ini.', 'Saved on this device.'); }
+function calWhere() { return calOn('ev') ? 'Google Calendar' : stG() ? L('App (Google Calendar mati)', 'App (Google Calendar off)') : L('Hanya di app (belum masuk Google)', 'App only (not signed in to Google)'); }
+function evRemTxt() {
+  if (!calOn('ev')) return hereS();
+  const m = SET.cal.evMin; if (m == null || m < 0) return '';
+  return m === 0 ? L('Pengingat saat mulai.', 'Reminder at start time.') : L(`Pengingat ${m} menit sebelumnya.`, `Reminder ${m} min before.`);
+}
+function remTxt() {
+  if (calOn('td')) return L(` · notifikasi lewat ${tgOn() ? 'Telegram dan ' : ''}Google Calendar.`, ` · notification via ${tgOn() ? 'Telegram and ' : ''}Google Calendar.`);
+  if (tgOn()) return L(' · notifikasi lewat Telegram.', ' · notification via Telegram.');
+  return '.<br><span class="muted">' + L('Notifikasi HP aktif setelah masuk Google dan Google Calendar dinyalakan.', 'Phone notifications need Google sign-in with Google Calendar on.') + '</span>';
+}
+/* petunjuk menulis: HP = tombol + di menu bawah, desktop = kolom Tulis cepat di atas */
+function tapTo(id, en) { return isSm() ? L('Ketuk + di bawah' + id, 'Tap + below' + en) : L('Ketik di kolom Tulis cepat di atas' + id, 'Type in the Quick add box at the top' + en); }
+function qcBtn(k) { return `<br><button class="btn btn-primary btn-sm" type="button" data-act="qcnew" data-k="${k}" style="margin-top:var(--s-md)">${ico('plus', 'ic-s')}${k === 'note' ? L('Tulis catatan', 'Write a note') : L('Tulis to-do', 'Write a to-do')}</button>`; }
+function wHint(k) {
+  if (k === 'todo') return tapTo(', misalnya: kirim laporan jumat 15:00.', ', for example: send report friday 3pm.') + qcBtn('todo');
+  return tapTo('. Dari halaman mana pun bisa juga: <code>ide: …</code>', '. From any page you can also type <code>idea: …</code>') + qcBtn('note');
+}
+/* Tebakan jenis (dipakai qcGuess DAN handle supaya pratinjau = hasil simpan).
+   Default To-do. Jadwal hanya bila ada kata acara + jam, dan tidak diawali kata kerja tugas.
+   Catatan hanya untuk teks panjang / ber-#tag tanpa waktu dan tanpa kata kerja tugas (awalan catat/note/ide sudah ditangani sebelumnya). */
+const EVT_RE = /\b(meeting|meet|meetup|rapat|ketemu(?:an)?|bertemu|janji(?:an)?|acara|call|zoom|gmeet|interview|wawancara|kelas|kuliah|seminar|webinar|workshop|training|pelatihan|nonton|makan (?:siang |malam )?bareng|lunch with|dinner with|breakfast with|coffee with|appointment|event|konser|concert|pesta|party|arisan|reuni|kondangan|nikahan|kencan|dokter|doctor|dentist|standup|stand-up|briefing|presentasi|presentation|ibadah|misa|kebaktian)\b/i;
+const TASK_RE = /^(kirim|bayar|beli|belanja|ambil|antar|jemput|telepon|telpon|hubungi|balas|email|cek|periksa|perbaiki|benerin|betulkan|ganti|pasang|install|instal|update|upgrade|upload|unggah|download|unduh|siapkan|siapin|buat|bikin|tulis|selesaikan|beresin|bereskan|rapikan|bersihkan|cuci|setrika|masak|isi|top ?up|transfer|print|cetak|scan|submit|kumpulkan|daftar|perpanjang|servis|service|review|revisi|lapor|laporkan|pesan|order|booking|book|reservasi|minta|tanya|konfirmasi|undang|send|pay|buy|get|pick up|drop off|reply|check|fix|replace|prepare|write|finish|clean|wash|cook|fill|renew|register|ask|confirm|invite|schedule|deliver|post|return|cancel|batalkan)\b/i;
+function qcTail(t, w) {
+  const l = String(t).toLowerCase().trim();
+  const lead = l.replace(/^(?:(?:tolong|please|pls|harus|perlu|mau|need to|have to|must)\s+)+/, '');
+  if (/^(ingatkan|ingetin|follow|remind|todo|to-do|tugas|task)\b|follow up|jangan lupa|don'?t forget/.test(l)) return 'todo';
+  if (w && w.hasTime && EVT_RE.test(l) && !TASK_RE.test(lead)) return 'event';
+  if (!w && !TASK_RE.test(lead) && (/#[\p{L}\d_]/u.test(t) || t.length >= 70 || l.split(/\s+/).length >= 10)) return 'note';
+  return 'todo';
+}
+/* perintah tanpa garis miring yang dikenali handle (supaya pratinjau ikut "Perintah") */
+const CMD_BARE = /^(batas|limit|streak|mendatang|minggu ini|upcoming|budget)\b|sisa budget/;
+
 /* ---------- render + navigasi ---------- */
 function render() {
   if (V !== 'hari-ini' && !on(V)) { V = 'hari-ini'; setHash('hari-ini'); }
@@ -4378,7 +4417,7 @@ function tgHTML() {
   const c = tgOn();
   const st = c ? `<div class="tg-st on">${ico('check')}<div><b>Tersambung ke @project001_planner_bot</b><small>Hanya menerima pesan dari chat kamu. Simulasi untuk prototipe.</small></div></div>
     <div class="acts"><button class="btn btn-primary btn-sm" data-act="tgtest">Kirim pesan tes</button><button class="btn btn-quiet btn-sm" data-act="tgoff">Putuskan</button></div>`
-    : `<div class="tg-st">${ico('tg')}<div><b>Belum tersambung <span class="part">Part 2</span></b><small>Bot untuk mencatat lewat chat dan menerima pengingat. Layar ini pratinjau alurnya; tombol Sambungkan hanya simulasi.</small></div></div>
+    : `<div class="tg-st">${ico('tg')}<div><b>Belum tersambung <span class="part">${L('Segera hadir', 'Coming soon')}</span></b><small>Bot untuk mencatat lewat chat dan menerima pengingat. Layar ini pratinjau alurnya; tombol Sambungkan hanya simulasi.</small></div></div>
     <section class="pn-sec"><h3>Cara menyambungkan</h3><ol class="steps">
       <li><b>Buat bot di @BotFather</b><small>Kirim /newbot, beri nama, lalu salin token yang diberikan.</small></li>
       <li><b>Tempel token</b><small>Token disimpan di server (Script Properties) dan tidak ditampilkan lagi.</small><form class="inl" data-form="tg"><label class="sr" for="tg-tok">Token bot</label><input class="inp" id="tg-tok" placeholder="123456789:AAH…" autocomplete="off" spellcheck="false"><button class="btn btn-primary btn-sm">Sambungkan</button></form></li>
@@ -4415,7 +4454,7 @@ function budHTML() {
     <p class="hint">Saklar biru = ikut dihitung di batas harian. Tagihan biasanya dimatikan.</p></section>
     <section class="pn-sec"><h3>Tambah kategori</h3><div class="grid2f"><div class="field"><label class="lab" for="nb-name">Nama</label><input class="inp" id="nb-name" placeholder="Nama kategori baru" autocomplete="off"></div><div class="field"><label class="lab" for="nb-amt">Budget <small>per bulan</small></label><input class="inp num" id="nb-amt" data-money inputmode="numeric" placeholder="${mFmt(300000)}" autocomplete="off"></div></div></section>
     <div class="acts"><button class="btn btn-primary btn-sm">Simpan budget</button><span class="hint">Total ${rp(tot)} per bulan</span></div></form>
-    <p class="hint">Disimpan di Google Sheets › Budget. Kalau nama kategori muncul di Tulis cepat (misalnya "kesehatan 120rb vitamin"), transaksi otomatis masuk ke kategori itu.</p>`;
+    <p class="hint">${L((stG() ? 'Disimpan di Google Sheets › Budget. ' : '') + 'Kalau nama kategori muncul di Tulis cepat (misalnya "kesehatan 120rb vitamin"), transaksi otomatis masuk ke kategori itu.', (stG() ? 'Saved in Google Sheets › Budget. ' : '') + 'If a category name appears in Quick add (for example "health 120k vitamins"), the transaction goes into that category automatically.')}</p>`;
 }
 const okPill = APP ? '<span class="pill">Nanti</span>' : `<span class="pill">${'CHECK'}Tersambung</span>`;
 const THEMES = [['auto', 'Otomatis'], ['dark', 'Gelap'], ['light', 'Terang']];
@@ -4426,7 +4465,7 @@ function settingsHTML() {
     ${APP ? `<div class="set">${ico('cloud')}<div><b>Akun Google</b><small>${G.email ? esc(G.email) + ' · ' + esc(gStText()) : 'Belum masuk. Data hanya di HP ini'}</small></div><button class="btn btn-quiet btn-sm" type="button" data-act="gpanel">${G.email ? 'Atur' : 'Masuk'}</button></div>`
       : `<div class="set">${ico('sheet')}<div><b>Google Sheets</b><small>Catatan, to-do, keuangan, rutinitas</small></div>${okPill.replace('CHECK', ico('check'))}</div>`}
     <div class="set">${ico('month')}<div><b>Google Calendar</b><small>${APP ? (G.email ? esc(calStText()) : L('Masuk dengan Google untuk mengirim jadwal dan pengingat', 'Sign in with Google to send schedule and reminders')) : 'Jadwal dan pengingat'}</small></div>${APP ? (G.email && SET.cal.on && G.calSt === 'ok' ? `<span class="pill">${ico('check')}${L('Tersambung', 'Connected')}</span>` : `<span class="pill">${G.email ? (SET.cal.on ? L('Menunggu', 'Pending') : L('Mati', 'Off')) : L('Nanti', 'Later')}</span>`) : okPill.replace('CHECK', ico('check'))}</div>
-    <div class="set">${ico('tg')}<div><b>Telegram${tgOn() ? '' : '<span class="part">Part 2</span>'}</b><small>${tgOn() ? 'Tersambung · @project001_planner_bot' : 'Catat lewat chat dan terima pengingat'}</small></div><button class="btn btn-quiet btn-sm" type="button" data-act="tg">${tgOn() ? 'Atur' : 'Lihat'}</button></div>
+    <div class="set">${ico('tg')}<div><b>Telegram${tgOn() ? '' : '<span class="part">' + L('Segera hadir', 'Coming soon') + '</span>'}</b><small>${tgOn() ? 'Tersambung · @project001_planner_bot' : 'Catat lewat chat dan terima pengingat'}</small></div><button class="btn btn-quiet btn-sm" type="button" data-act="tg">${tgOn() ? 'Atur' : 'Lihat'}</button></div>
   </div></section>
   ${remHTML()}
   <section class="pn-sec"><h3>Data</h3><div>
@@ -4434,7 +4473,7 @@ function settingsHTML() {
     <div class="set">${ico('wallet')}<div><b>Budget dan kategori</b><small>${Object.keys(BUDGET).length} kategori · ${rp(Object.values(BUDGET).reduce((a, b) => a + b, 0))} per bulan</small></div><button class="btn btn-quiet btn-sm" type="button" data-act="bud">Kelola</button></div>
     <div class="set">${ico('apps')}<div><b>${L('Template', 'Templates')}</b><small>${L('Pakai template: pekerja kantor, mahasiswa, freelancer, keluarga, dan lainnya', 'Use a template: office worker, student, freelancer, family and more')}</small></div><button class="btn btn-quiet btn-sm" type="button" data-act="tplopen">${L('Pilih', 'Choose')}</button></div>
     <div class="set">${ico('folder')}<div><b>Panduan awal</b><small>Ulangi langkah penyiapan</small></div><button class="btn btn-quiet btn-sm" type="button" data-act="onb">Buka</button></div>
-    ${APP ? `<div class="set">${ico('sheet')}<div><b>Data di HP ini</b><small>Sebelum backend aktif, data hanya tersimpan di browser HP ini. Ekspor berkala sebagai cadangan.</small></div><span></span></div>
+    ${APP ? `<div class="set">${ico('sheet')}<div><b>${L('Data di HP ini', 'Data on this device')}</b><small>${gOn() ? L('Salinan ada di HP ini dan tersinkron ke Google Drive kamu. Ekspor tetap bisa untuk cadangan.', 'A copy is on this device and synced to your Google Drive. You can still export a backup.') : L('Belum masuk Google, jadi data hanya tersimpan di browser HP ini. Masuk dengan Google atau ekspor berkala sebagai cadangan.', 'Not signed in to Google, so data is only in this browser. Sign in with Google or export regularly as a backup.')}</small></div><span></span></div>
     <div class="acts" style="padding:var(--s-xs) 0 var(--s-sm)"><button class="btn btn-quiet btn-sm" type="button" data-act="dexport">Ekspor</button><button class="btn btn-quiet btn-sm" type="button" data-act="dimport">Impor</button><button class="btn btn-quiet btn-sm" type="button" data-act="dwipe">Hapus semua data</button></div>` : ''}
   </div></section>
   <section class="pn-sec"><h3>Bagian yang ditampilkan</h3><div>${MODS.map(([k, n, ic, d]) => `<div class="set">${ico(ic)}<div><b>${n}</b><small>${d}</small></div>${sw('mod', k, on(k), 'Tampilkan ' + n)}</div>`).join('')}</div><p class="hint">Bagian yang disembunyikan hilang dari menu, Hari ini, contoh Tulis cepat, dan ringkasan. Datanya tetap ada dan tetap bisa dicatat.</p></section>
@@ -4455,7 +4494,7 @@ function applySet(focusSel) {
   document.documentElement.dataset.tg = tgOn() ? 'on' : 'off';
   if (SET.theme === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = SET.theme;
   if (APP) { const bg = getComputedStyle(document.body).backgroundColor; document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.content = SET.theme === 'auto' ? m.dataset.def : bg; }); }
-  const tc = $('#tgchip'); tc.dataset.on = tgOn(); tc.innerHTML = ico('tg') + `<span>${tgOn() ? 'Telegram tersambung' : 'Telegram · Part 2'}</span>`;
+  const tc = $('#tgchip'); tc.dataset.on = tgOn(); tc.innerHTML = ico('tg') + `<span>${tgOn() ? 'Telegram tersambung' : 'Telegram · ' + L('Segera hadir', 'Coming soon')}</span>`;
   $('#by').textContent = tgOn() ? 'Telegram · Sheets · Calendar' : 'Sheets · Calendar';
   if ((PANEL === 'set' || PANEL === 'tg') && $('#panel').classList.contains('open')) { const b = $('#panel-b'), y = b.scrollTop; b.innerHTML = PANEL === 'tg' ? tgHTML() : settingsHTML(); b.scrollTop = y; }
   if ((PANEL === 'rut' || PANEL === 'bud') && $('#panel').classList.contains('open')) { const b = $('#panel-b'), y = b.scrollTop; b.innerHTML = PANEL === 'rut' ? rutHTML() : budHTML(); b.scrollTop = y; }
@@ -4474,7 +4513,7 @@ function renderOnb() {
   let title = '', body = '', next = 'Lanjut';
   if (k === 'google' && APP) {
     title = 'Selamat datang di project001-Planner';
-    body = `<p class="lead">Jadwal, to-do, catatan, fokus, dan keuangan di satu tempat.</p><div>${[['folder', 'Untuk sekarang: di HP ini', 'Semua yang kamu catat tersimpan di browser HP ini dan tetap jalan tanpa internet. Cadangkan lewat Pengaturan › Data › Ekspor.'], ['sheet', 'Nanti: akun Google kamu', 'Setelah backend aktif, data pindah ke Google Sheets, Calendar, dan Drive milikmu sendiri.']].map(([ic, n, d]) => `<div class="set">${ico(ic)}<div><b>${n}</b><small>${d}</small></div><span></span></div>`).join('')}</div>`;
+    body = `<p class="lead">Jadwal, to-do, catatan, fokus, dan keuangan di satu tempat.</p><div>${[['folder', 'Untuk sekarang: di HP ini', 'Semua yang kamu catat tersimpan di browser HP ini dan tetap jalan tanpa internet. Cadangkan lewat Pengaturan › Data › Ekspor.'], ['sheet', L('Opsional: akun Google kamu', 'Optional: your Google account'), L('Masuk dengan Google kapan saja (ikon awan di atas) supaya data tersinkron ke Drive, Sheets, dan Calendar milikmu sendiri.', 'Sign in with Google any time (cloud icon at the top) to sync to your own Drive, Sheets, and Calendar.')]].map(([ic, n, d]) => `<div class="set">${ico(ic)}<div><b>${n}</b><small>${d}</small></div><span></span></div>`).join('')}</div>`;
     body += G.email ? `<p class="hint">Masuk sebagai ${esc(G.email)}.</p>` : '<div class="acts"><button class="btn btn-quiet btn-sm" type="button" data-act="gsignin">Masuk dengan Google (opsional)</button></div><p class="hint">Bisa juga nanti lewat ikon awan di kanan atas.</p>';
     OB.google = true;
   } else if (k === 'google') {
@@ -4507,13 +4546,13 @@ function renderOnb() {
     title = 'Siap dipakai';
     const act = MODS.filter(([mk]) => on(mk)).map(m => m[1]);
     body = `<div>
-      <div class="set">${ico('check')}<div><b>${APP ? 'Data tersimpan di HP ini' : 'Google Sheets dan Calendar tersambung'}</b><small>${APP ? 'Pindah ke akun Google setelah backend aktif' : 'Data tersimpan di akun Google kamu'}</small></div><span></span></div>
+      <div class="set">${ico('check')}<div><b>${APP ? 'Data tersimpan di HP ini' : 'Google Sheets dan Calendar tersambung'}</b><small>${APP ? (gOn() ? L('Juga tersinkron ke akun Google kamu', 'Also synced to your Google account') : L('Masuk dengan Google kapan saja lewat ikon awan untuk sinkron', 'Sign in with Google any time via the cloud icon to sync')) : 'Data tersimpan di akun Google kamu'}</small></div><span></span></div>
       <div class="set">${ico('sliders')}<div><b>${act.length} bagian aktif</b><small>${act.join(', ') || 'Tidak ada'}</small></div><span></span></div>
       ${on('keuangan') ? `<div class="set">${ico('wallet')}<div><b>${SET.daily.on ? 'Batas harian ' + rp(SET.daily.limit) : 'Tanpa batas harian'}</b><small>Budget ${rp(Object.values(BUDGET).reduce((a, b) => a + b, 0))} per bulan</small></div><span></span></div>` : ''}
       ${on('jadwal') ? `<div class="set">${ico('sun')}<div><b>${S.routines.length} rutinitas</b><small>${S.routines.map(r => esc(r.name)).join(', ') || 'Belum ada'}</small></div><span></span></div>` : ''}
     </div>
-    <div class="set" style="grid-template-columns:auto minmax(0,1fr)">${ico('plus')}<div><b>Mulai dari Tulis cepat</b><small>Ketik apa saja di kolom paling atas: <code>makan 35rb</code>, <code>besok jam 9 rapat</code>, <code>catat ide #tag</code>.</small></div></div>
-    <p class="hint">${APP ? 'Sebelum backend aktif, data tersimpan di HP ini. Cadangkan lewat Pengaturan › Data › Ekspor. ' : ''}Telegram bisa disambungkan nanti di Pengaturan › Integrasi (Part 2).</p>`;
+    <div class="set" style="grid-template-columns:auto minmax(0,1fr)">${ico('plus')}<div><b>Mulai dari Tulis cepat</b><small>${isSm() ? L('Ketuk + di bawah, lalu ketik apa saja:', 'Tap + below, then type anything:') : L('Ketik apa saja di kolom Tulis cepat di atas:', 'Type anything in the Quick add box at the top:')} <code>makan 35rb</code>, <code>besok jam 9 rapat</code>, <code>catat ide #tag</code>.</small></div></div>
+    <p class="hint">${APP && !gOn() ? L('Data tersimpan di HP ini. Cadangkan lewat Pengaturan › Data › Ekspor, atau masuk dengan Google untuk sinkron. ', 'Data is saved on this device. Back up via Settings › Data › Export, or sign in with Google to sync. ') : ''}${L('Telegram segera hadir.', 'Telegram is coming soon.')}</p>`;
     next = 'Mulai pakai';
     if (OB.T) body = tplDoneHTML() + body;
   }
@@ -4688,7 +4727,7 @@ function gHTML() {
       <div class="set">${ico('folder')}<div><b>Folder "project001-Planner"</b><small>Berisi data.json (data utama) dan folder Coretan (gambar PNG)</small></div><span></span></div>
       <div class="set">${ico('sheet')}<div><b>Spreadsheet "project001-Planner"</b><small>Tab Catatan, Todo, Transaksi, Budget, Rutinitas, Centang, Jadwal, Fokus, Coretan, Rencana</small></div><span></span></div>
       <div class="set">${ico('month')}<div><b>${L('Kalender "project001-Planner"', 'Calendar "project001-Planner"')}</b><small>${L('Jadwal, to-do berjam, dan habit beserta notifikasi pengingatnya', 'Schedule, timed to-dos and habits, with reminder notifications')}</small></div><span></span></div>
-    </div><p class="hint">App hanya bisa membuka file yang dibuatnya sendiri, bukan seluruh Drive kamu. Selama uji coba, login berlaku sekitar 7 hari, setelah itu cukup masuk lagi.</p></section>`;
+    </div><p class="hint">${L('App hanya bisa membuka file yang dibuatnya sendiri, bukan seluruh Drive kamu. Login perlu diulang sekitar seminggu sekali; cukup ketuk Masuk lagi.', 'The app can only open files it created, not your whole Drive. You may need to sign in again about once a week; just tap Sign in.')}</p></section>`;
   const ids = G.ids || {};
   return `<div class="tg-st ${GST === 'ok' ? 'on' : ''}">${ico('cloud')}<div><b>${esc(G.email)}</b><small>${esc(gStText())}</small></div></div>
     <div class="acts">${GST === 'expired' || GST === 'error' ? '<button class="btn btn-primary btn-sm" type="button" data-act="gsignin">Masuk lagi</button>' : `<button class="btn btn-primary btn-sm" type="button" data-act="gsyncnow" ${GST === 'busy' ? 'disabled' : ''}>Sinkron sekarang</button>`}<button class="btn btn-quiet btn-sm" type="button" data-act="gout">${L('Keluar', 'Sign out')}</button></div>
@@ -4717,7 +4756,7 @@ function evHTML(e) {
   return `${hero}
     <dl class="kv"><dt>Waktu</dt><dd>${dayLabel(e.start)}, ${hm(e.start)}–${hm(e.end)} (${mins < 60 ? mins + ' menit' : String(+(mins / 60).toFixed(1)).replace('.', ',') + ' jam'})</dd>${r ? `<dt>Jadwal</dt><dd>${r.start}, ${daysLabel(r.days)}</dd>` : ''}<dt>Kalender</dt><dd>${esc(e.cal)}</dd><dt>Status</dt><dd>${st}</dd></dl>
     <div class="acts"><button class="btn btn-primary btn-sm" type="button" data-act="evpdone" data-id="${e.id}">${e.done === true ? 'Batal selesai' : 'Tandai selesai'}</button>${e.done === true ? '' : `<button class="btn btn-quiet btn-sm" type="button" data-act="evpskip" data-id="${e.id}">${e.done === false ? 'Batal lewati' : 'Lewati hari ini'}</button>`}${r ? `<button class="btn btn-quiet btn-sm" type="button" data-act="evpedit" data-id="${e.id}">Ubah rutinitas</button>` : `<button class="btn btn-quiet btn-sm" type="button" data-act="evpdel" data-id="${e.id}">Hapus jadwal</button>`}</div>
-    ${r ? '<p class="hint">Hari yang tidak dijadwalkan dianggap libur dan tidak memutus streak.</p>' : '<p class="hint">Jadwal ini nanti tersinkron dengan Google Calendar.</p>'}`;
+    ${r ? '<p class="hint">Hari yang tidak dijadwalkan dianggap libur dan tidak memutus streak.</p>' : '<p class="hint">' + (calOn('hab') ? L('Jadwal ini ikut dikirim ke Google Calendar.', 'This schedule is also sent to Google Calendar.') : stG() ? L('Kirim ke Google Calendar sedang mati (Pengaturan).', 'Sending to Google Calendar is off (Settings).') : L('Masuk dengan Google untuk mengirim jadwal ini ke Google Calendar.', 'Sign in with Google to send this schedule to Google Calendar.')) + '</p>'}`;
 }
 function openNote(id) {
   const n = S.notes.find(x => x.id === id); if (!n) return;
@@ -4821,7 +4860,7 @@ document.addEventListener('click', e => {
       OB.rut.forEach(n => { if (!keep.some(r => r.name === n)) { const sg = RSUG.find(x => x[0] === n) || [n, '06:00', 30]; keep.push({ id: nid(), name: n, start: sg[1], dur: sg[2], days: [0, 1, 2, 3, 4, 5, 6] }); } });
       S.routines = keep; syncRoutines();
     }
-    if (k === 'selesai') { closeOnb(); toast('Selamat mencoba. Mulai dari Tulis cepat di atas'); return; }
+    if (k === 'selesai') { closeOnb(); toast(isSm() ? L('Selamat mencoba. Ketuk + di bawah untuk mulai menulis', 'Enjoy. Tap + below to start writing') : L('Selamat mencoba. Mulai dari Tulis cepat di atas', 'Enjoy. Start from Quick add at the top')); return; }
     OB.i++; applySet(); $('#onb').scrollTop = 0; const b = $('#onb [data-act="obnext"]'); if (b) b.focus(); return;
   }
   if (act === 'tgn') { const s = selOf(a); SET.tg.notif[a.dataset.k] = SET.tg.notif[a.dataset.k] === false; applySet(s); return; }
@@ -4861,6 +4900,7 @@ document.addEventListener('click', e => {
     if (gOn()) { G.syncKey = null; G.lastSync = 0; gSave(); render(); toast('Data di HP ini dihapus. Data di Google Drive tetap aman dan dimuat ulang'); gSync(true); return; }
     render(); toast('Semua data di HP ini sudah dihapus'); return;
   }
+  if (act === 'qcnew') { const k = a.dataset.k === 'note' ? 'note' : 'todo'; if (isSm()) { openSheet('qc'); QCTX = k; QTYPE = null; setQcPh(); qcPrev(); } else { QCOFF = false; setQcPh(); const qi = $('#qc-in'); if (qi) qi.focus(); } return; }
   if (act === 'qcopen') return openSheet('qc');
   if (act === 'sheetx') return closeSheet();
   if (act === 'qcmode') { if (SHEET === 'qc') QCTX = null; else QCOFF = true; setQcPh(); $('#qc-in').focus(); return; }
@@ -4942,7 +4982,7 @@ document.addEventListener('submit', e => {
     let r = RED ? S.routines.find(x => x.id === RED) : null;
     if (r) { if (r.name !== name && S.habits[r.name]) { S.habits[name] = S.habits[r.name]; delete S.habits[r.name]; } Object.assign(r, { name, start, dur, days, target, unit }); }
     else { r = { id: nid(), name, start, dur, days, target, unit }; S.routines.push(r); }
-    RED = null; syncRoutines(); applySet(); toast(`${name}: ${start}, ${daysLabel(days)}. Masuk Google Calendar`); return;
+    RED = null; syncRoutines(); applySet(); toast(calOn('hab') ? `${name}: ${start}, ${daysLabel(days)}. Masuk Google Calendar` : `${name}: ${start}, ${daysLabel(days)}`); return;
   }
   if (f.dataset.form === 'bud') {
     let bad = null;
@@ -4954,9 +4994,9 @@ document.addEventListener('submit', e => {
       const n = numOf(na); if (!(n > 0)) { $('#nb-amt').focus(); toast('Isi budget kategori baru, misalnya 300rb'); return; }
       BUDGET[nn] = n;
     }
-    applySet(); toast(nn ? `Kategori ${nn} ditambahkan` : 'Budget disimpan ke Sheets'); return;
+    applySet(); toast(nn ? `Kategori ${nn} ditambahkan` : stG() ? 'Budget disimpan ke Sheets' : L('Budget disimpan', 'Budget saved')); return;
   }
-  if (f.id === 'qc') { const i = $('#qc-in'); const v = i.value; i.value = ''; const ty = QTYPE; QTYPE = null; if (ty) qcSave(v, ty); else quick(v, qcCtx()); qcPrev(); return; }
+  if (f.id === 'qc') { const i = $('#qc-in'); const v = i.value; i.value = ''; const g0 = qcGuess(v, qcCtx()), ty = QTYPE || (g0 && g0.k !== 'cmd' ? g0.k : null); QTYPE = null; if (ty) qcSave(v, ty); else quick(v, qcCtx()); qcPrev(); return; }
   if (f.dataset.form === 'tg') {
     SET.tg.on = true; QCI = null; applySet();
     SEEDING = true; botSay('Halo! project001-Planner sudah tersambung. Kirim apa saja, misalnya <code>makan 35rb</code>, <code>besok jam 9 rapat</code>, atau <code>catat ide</code>. Ketik <code>/bantuan</code> untuk daftar lengkap.'); SEEDING = false;
@@ -4970,7 +5010,7 @@ document.addEventListener('submit', e => {
     const h = w.hasTime ? w.date.getHours() : 9, mi = w.hasTime ? w.date.getMinutes() : 0;
     const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, mi);
     S.events.push({ id: nid(), title: w.title, start, end: new Date(start.getTime() + w.dur * 60000), cal: 'Life OS' });
-    i.value = ''; render(); toast(`Masuk Google Calendar: ${dayFull(start)} ${hm(start)}`); return;
+    i.value = ''; render(); toast(calOn('ev') ? `Masuk Google Calendar: ${dayFull(start)} ${hm(start)}` : L(`Jadwal tersimpan: ${dayFull(start)} ${hm(start)}`, `Event saved: ${dayFull(start)} ${hm(start)}`)); return;
   }
   if (kind === 'limit') { const i = f.querySelector('input'), n = numOf(i.value); if (!(n > 0)) { i.focus(); toast('Isi batas harian, misalnya 150rb'); return; } SET.daily = { on: true, limit: n }; applySet(); toast(L('Batas harian ', 'Daily limit ') + rp(n)); return; }
   if (kind === 'todo') { const i = $('#todo-in'), v = i.value.trim(); if (!v) return; const w = parseWhen(v); S.todos.push({ id: nid(), text: w ? w.title : cap(v), due: w ? w.date : null, done: false, src: 'Web' }); i.value = ''; render(); toast('To-do ditambahkan'); }
@@ -4982,7 +5022,7 @@ document.addEventListener('submit', e => {
   if (kind === 'fdnew') {
     const i = $('#fd-new'), nm = cap(i.value.trim().replace(/\s+/g, ' ')); if (!nm) { i.focus(); return; }
     if ((S.noteFolders || []).some(x => x.name.toLowerCase() === nm.toLowerCase())) { i.focus(); toast('Folder itu sudah ada'); return; }
-    const id = 'f' + nid(); S.noteFolders.push({ id, name: nm }); NF = id; $('#panel-b').innerHTML = fdHTML(); render(); toast('Folder ' + nm + ' dibuat. Tulis di sana lewat kolom atas'); return;
+    const id = 'f' + nid(); S.noteFolders.push({ id, name: nm }); NF = id; $('#panel-b').innerHTML = fdHTML(); render(); toast(isSm() ? L(`Folder ${nm} dibuat. Ketuk + di bawah untuk menulis di sana`, `Folder ${nm} created. Tap + below to write there`) : L(`Folder ${nm} dibuat. Tulis di sana lewat Tulis cepat di atas`, `Folder ${nm} created. Write there from Quick add at the top`)); return;
   }
   if (kind === 'fdren') {
     const fo = S.noteFolders.find(x => x.id === f.dataset.id), i = f.querySelector('input'), nm = cap(i.value.trim().replace(/\s+/g, ' ')); if (!fo || !nm) return;
@@ -4994,7 +5034,7 @@ document.addEventListener('submit', e => {
     const n = numOf($('#tx-amt').value), note = $('#tx-note').value.trim();
     if (!(n > 0)) { $('#tx-hint').textContent = 'Isi jumlah dulu, misalnya 35rb.'; $('#tx-amt').focus(); return; }
     S.tx.push({ id: nid(), at: new Date(), type: TXT, cat: TXT === 'in' ? 'Pemasukan' : TXC, amt: n, note: cap(note || (TXT === 'in' ? 'Pemasukan' : TXC)), src: 'Web' });
-    render(); toast(rp(n) + L(' tersimpan ke Sheets', ' saved to Sheets'));
+    render(); toast(rp(n) + (stG() ? L(' tersimpan ke Sheets', ' saved to Sheets') : L(' tersimpan', ' saved')));
   }
 });
 document.addEventListener('input', e => {
@@ -5028,7 +5068,7 @@ function seedChat() {
 function seedChat0() {
   const od = overdue(), evs = S.events.filter(e => isToday(e.start)).sort((a, b) => a.start - b.start);
   let brief = 'Selamat pagi. Rencana hari ini:';
-  if (on('jadwal')) brief += `<span class="sec">Jadwal (Google Calendar)</span><ul>${evs.map(e => `<li>${hm(e.start)} ${esc(e.title)}</li>`).join('')}</ul>`;
+  if (on('jadwal')) brief += `<span class="sec">${L('Jadwal', 'Schedule')}</span><ul>${evs.map(e => `<li>${hm(e.start)} ${esc(e.title)}</li>`).join('')}</ul>`;
   if (on('jadwal')) brief += `<span class="sec">Streak</span>${routineNames().map(n => `${esc(n)} ${streakOf(n)} ${L('hari', 'days')}`).join(', ')}. ${L('Jangan sampai putus hari ini.', 'Keep them going today.')}`;
   if (on('todo') && od.length) brief += `<span class="sec">Lewat tenggat</span><ul>${od.map(t => `<li>${esc(t.text)}</li>`).join('')}</ul>`;
   if (on('keuangan')) brief += SET.daily.on ? `<span class="sec">Jatah belanja hari ini</span>${rp(SET.daily.limit)} (tagihan tidak dihitung)` : `<span class="sec">Budget makan</span>sisa ${rp(BUDGET.Makan - spent('Makan'))} untuk ${daysLeft()} hari lagi.`;
