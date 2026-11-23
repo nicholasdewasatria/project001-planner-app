@@ -1597,6 +1597,12 @@ html[data-view="catatan"] { --vg: #F2762E48; } html[data-view="kalender"] { --vg
 @media (min-width: 561px) and (max-width: 940px) { .nav ul { width: 100%; } .nav li { flex: 1 1 0; min-width: 0; } .nav a { min-width: 0; padding-left: 2px; padding-right: 2px; } }
 /* v3.14 ubin Cari: teks + ikon putih di semua palet/tema (gaya Spotify, keputusan Nicholas) */
 .bt { color: #FFFFFF; }
+/* v3.15 ikon api streak oranye (keputusan Nicholas): gelap #FF7A30, terang #C2410C (>=3:1), semua palet. Tab Habit + bulatan habit tidak ikut. */
+:root { --c-flame: #FF7A30; --c-on-flame: var(--p-0); }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --c-flame: #C2410C; --c-on-flame: var(--p-4); } }
+:root[data-theme="light"] { --c-flame: #C2410C; --c-on-flame: var(--p-4); }
+.hb-st .ic, .hh-kv b .ic { color: var(--c-flame); }
+.hbd-i.on .hbd-c { background: var(--c-flame); color: var(--c-on-flame); }
 </style>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -3937,9 +3943,11 @@ function wrapData(k) {
   const title = k === 'w' ? L(`Minggu lalu · ${label}`, `Last week · ${label}`) : label;
   return { k, id, s, e, per, top, lng, sched, done, full, hrs, nh, label, title, pct: sched ? Math.round(done / sched * 100) : 0, has: done > 0 };
 }
+/* v3.15: kartu Beranda hanya di jendela waktu; rekap tetap bisa dibuka dari halaman Habit kapan saja */
+const wrapWin = k => { const d = new Date(); return k === 'w' ? d.getDay() >= 1 && d.getDay() <= 3 : d.getDate() <= 7; };
 function wrapCard() {
   if (!on('habit')) return '';
-  const k = ['m', 'w'].find(x => !wSeen()[wrapRange(x).id] && wrapData(x).has); if (!k) return '';
+  const k = ['m', 'w'].find(x => wrapWin(x) && !wSeen()[wrapRange(x).id] && wrapData(x).has); if (!k) return '';
   const d = wrapData(k), t = k === 'w' ? L('Rekap minggu lalu siap', 'Last week’s recap is ready') : L(`Rekap ${MONTHS[d.s.getMonth()]} siap`, `Your ${MONTHS[d.s.getMonth()]} recap is ready`);
   return `<div class="hm-card wr-card"><button type="button" class="wr-cb" data-act="wrapopen" data-k="${k}">${art('star', '#1ED760', 'art-lg')}<span><b>${t}</b><small>${d.label} · ${L(`${d.pct}% selesai`, `${d.pct}% done`)}</small></span></button><button type="button" class="wr-cx" data-act="wrapseen" data-k="${k}" aria-label="${L('Tutup kartu rekap', 'Dismiss recap card')}">${ico('x')}</button></div>`;
 }
