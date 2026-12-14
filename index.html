@@ -16,8 +16,12 @@
 <meta name="apple-mobile-web-app-title" content="Planner">
 <style>@media (display-mode: standalone) { body { padding-top: env(safe-area-inset-top, 0px); } }</style>
 <script>window.P001_APP = true;</script>
+<link rel="stylesheet" href="storage.css">
+<script src="vendor/supabase.js"></script>
+<script src="storage.js"></script>
 </head>
 <body>
+<dialog id="storage" aria-label="Storage"></dialog>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 @font-face { font-family: "Inter"; font-style: normal; font-weight: 300; font-display: swap; src: url(fonts/inter-latin-300.woff2) format("woff2"); }
@@ -2177,6 +2181,7 @@ function seed() {
     }
   };
 }
+let provider;
 const DKEY = 'p001-data';
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const revive = (k, v) => typeof v === 'string' && ISO.test(v) ? new Date(v) : v;
@@ -2192,10 +2197,18 @@ function applyBlob(o) {
 }
 function loadData() { try { const raw = localStorage.getItem(DKEY); return raw ? applyBlob(JSON.parse(raw, revive)) : null; } catch (e) { return null; } }
 let SDT;
+function persistNow(){
+  clearTimeout(SDT); SDT = null;
+  try { localStorage.setItem(DKEY, JSON.stringify(dataBlob())); }
+  catch(e) { toast(L('Penyimpanan penuh. Ekspor data sebelum menutup Planner.','Storage full. Export your data before closing Planner.')); }
+}
+addEventListener('pagehide',()=>{if(SDT)persistNow()});
+addEventListener('visibilitychange',()=>{if(document.hidden&&SDT)persistNow()});
 function saveData(noCloud) {
   if (!APP) return;
   clearTimeout(SDT);
-  SDT = setTimeout(() => { try { localStorage.setItem(DKEY, JSON.stringify(dataBlob())); } catch (e) { toast('Penyimpanan HP penuh. Ekspor data, lalu hapus coretan berfoto yang lama'); } }, 300);
+  SDT = setTimeout(persistNow, 250);
+  if (!noCloud) provider?.queue();
   if (!noCloud && typeof gQueue === 'function') gQueue();
 }
 function withHistory(o) { /* data contoh: to-do selesai + sesi fokus di hari-hari sebelumnya */
@@ -4936,7 +4949,7 @@ function remSum() {
 }
 function settingsHTML() {
   const C = SET.cal, nOn = MODS.filter(([k]) => on(k)).length, a = SET.alloc, pre = a && (ALP().find(p => p.id === a.preset) || (a.preset === 'custom' ? { n: L('Atur sendiri', 'Custom') } : null));
-  const acc = APP ? stRow('cloud', L('Akun Google', 'Google account'), G.email ? esc(G.email) + ' · ' + esc(gStText()) : L('Belum masuk. Data hanya di HP ini', 'Not signed in. Data is only on this device'), `<button class="btn btn-quiet btn-sm" type="button" data-act="gpanel">${G.email ? L('Atur', 'Manage') : L('Masuk', 'Sign in')}</button>`)
+  const acc = APP && provider ? stGo('gpanel','cloud',L('Penyimpanan','Storage'),L('Lokal, Google Drive, Supabase atau Hybrid','Local, Google Drive, Supabase or Hybrid'),provider.name()) : APP ? stRow('cloud', L('Akun Google', 'Google account'), G.email ? esc(G.email) + ' · ' + esc(gStText()) : L('Belum masuk. Data hanya di HP ini', 'Not signed in. Data is only on this device'), `<button class="btn btn-quiet btn-sm" type="button" data-act="gpanel">${G.email ? L('Atur', 'Manage') : L('Masuk', 'Sign in')}</button>`)
     : stRow('sheet', 'Google Sheets', L('Catatan, to-do, keuangan, habit', 'Notes, to-dos, money, habits'), `<span class="pill">${ico('check')}${L('Tersambung', 'Connected')}</span>`);
   return `<section class="pn-sec st-g"><h3>${L('Akun dan sinkron', 'Account and sync')}</h3><div>${acc}
     ${stGo('tg', 'tg', 'Telegram', tgOn() ? 'Tersambung · @project001_planner_bot' : L('Catat lewat chat dan terima pengingat', 'Log via chat and get reminders'), tgOn() ? L('Atur', 'Manage') : `<span class="part">${L('Segera hadir', 'Coming soon')}</span>`)}</div></section>
@@ -5551,13 +5564,15 @@ const TABS = ['Catatan', 'Todo', 'Transaksi', 'Budget', 'Rutinitas', 'Centang', 
 const G = (() => { try { return JSON.parse(localStorage.getItem(GKEY) || 'null') || {}; } catch (e) { return {}; } })();
 let GST = 'off', gTC = null, gTimer = null, gBusy = false, gAgain = false;
 const gSave = () => { try { localStorage.setItem(GKEY, JSON.stringify(G)); } catch (e) { /* abaikan */ } };
-const gOn = () => APP && !!G.email;
+const gOn = () => APP && !!G.email && (provider ? provider.google() : (localStorage.getItem('p001-provider') || 'google') === 'google');
 const gValid = () => !!G.token && G.exp > Date.now() + 30000;
 const gKey = b => JSON.stringify({ S: b.S, b: b.budget, n: b.nodaily, s: b.set });
 const gWhen = () => G.lastSync ? when(new Date(G.lastSync)).toLowerCase() : '';
 function gStText() { return { off: 'Belum masuk. Data hanya ada di HP ini.', busy: 'Sedang sinkron…', ok: L('Tersinkron ', 'Synced ') + gWhen(), expired: 'Sesi login habis. Masuk lagi untuk lanjut sinkron.', error: 'Sinkron gagal' + (G.err ? ': ' + G.err : '') + '. Data aman di HP ini.', offline: 'Offline. Sinkron otomatis saat online.' }[GST] || ''; }
 function gSet(st) {
   GST = st;
+  if(provider?.cloud())return;
+  provider?.driveStatus(gStText(),st);
   const b = $('#gbtn'); if (b) { b.dataset.st = G.email ? st : 'off'; b.setAttribute('aria-label', 'Akun Google: ' + gStText()); b.title = gStText(); }
   if (APP) $('.links').innerHTML = ico(G.email ? 'cloud' : 'folder', 'ic-s') + (G.email ? (st === 'ok' ? 'Tersinkron ke Google Drive' : gStText()) : 'Data tersimpan di perangkat ini');
   if (PANEL === 'g' && $('#panel').classList.contains('open')) $('#panel-b').innerHTML = gHTML();
@@ -5574,13 +5589,13 @@ function gLoad() {
 async function gSignIn() {
   if (!navigator.onLine) { toast('Butuh internet untuk masuk dengan Google'); return; }
   try { await gLoad(); } catch (e) { toast('Gagal memuat login Google. Coba lagi'); return; }
-  if (!gTC) gTC = google.accounts.oauth2.initTokenClient({ client_id: G_CLIENT, scope: G_SCOPES, callback: gGotToken, error_callback: err => { gSet(G.email ? (gValid() ? 'ok' : 'expired') : 'off'); if (!err || err.type !== 'popup_closed') toast('Login Google tidak selesai'); } });
+  if (!gTC) gTC = google.accounts.oauth2.initTokenClient({ client_id: G_CLIENT, scope: G_SCOPES, callback: gGotToken, error_callback: err => { provider?.cancelLink(); gSet(G.email ? (gValid() ? 'ok' : 'expired') : 'off'); if (!err || err.type !== 'popup_closed') toast('Login Google tidak selesai'); } });
   gSet('busy');
   gTC.requestAccessToken(G.email ? { prompt: '', login_hint: G.email } : { prompt: 'consent' });
 }
 async function gGotToken(r) {
-  if (!r || r.error || !r.access_token) { G.err = (r && r.error) || 'tanpa token'; gSet(G.email ? 'error' : 'off'); toast('Login Google gagal'); return; }
-  if (!google.accounts.oauth2.hasGrantedAllScopes(r, G_DRIVE_SCOPE)) { gSet(G.email ? 'error' : 'off'); toast('Izin Google Drive belum dicentang. Masuk lagi dan centang izinnya'); return; }
+  if (!r || r.error || !r.access_token) { provider?.cancelLink(); G.err = (r && r.error) || 'tanpa token'; gSet(G.email ? 'error' : 'off'); toast('Login Google gagal'); return; }
+  if (!google.accounts.oauth2.hasGrantedAllScopes(r, G_DRIVE_SCOPE)) { provider?.cancelLink(); gSet(G.email ? 'error' : 'off'); toast('Izin Google Drive belum dicentang. Masuk lagi dan centang izinnya'); return; }
   G.token = r.access_token; G.exp = Date.now() + (+r.expires_in || 3600) * 1000;
   { const ok = google.accounts.oauth2.hasGrantedAllScopes(r, G_CAL_SCOPE); if (ok && G.calScope === false) G.calKey = null; G.calScope = ok; }
   try {
@@ -5588,6 +5603,7 @@ async function gGotToken(r) {
     if (G.email && G.email !== u.email) { G.ids = {}; G.syncKey = null; G.lastSync = 0; }
     const first = !G.email; G.email = u.email; G.name = u.name || u.email; G.err = ''; gSave();
     if (first) toast('Masuk sebagai ' + u.email + '. Menyiapkan Google Drive…');
+    if (provider && !provider.connected()) return;
     await gSync(true);
     obAfterLogin();
   } catch (e) { gFail(e); }
@@ -5696,6 +5712,7 @@ async function gSync(pull) {
 function gFail(e) { gBusy = false; G.err = e && e.auth ? '' : String((e && e.message) || e).slice(0, 120); gSave(); gSet(e && e.auth ? 'expired' : 'error'); }
 function gQueue() { if (!gOn()) return; clearTimeout(gTimer); gTimer = setTimeout(() => gSync(false), 4000); }
 function gSignOut() {
+  provider?.disconnected();
   try { if (window.google && google.accounts && G.token) google.accounts.oauth2.revoke(G.token, () => {}); } catch (e) { /* abaikan */ }
   Object.keys(G).forEach(k => delete G[k]); gSave(); gSet('off'); toast('Keluar dari Google. Data tetap ada di HP ini');
 }
@@ -5868,12 +5885,13 @@ document.addEventListener('click', e => {
     toast('Cadangan diunduh: ' + name); return;
   }
   if (act === 'dimport') { $('#d-file').click(); return; }
-  if (act === 'gpanel') return openPanel('Akun Google', gHTML(), 'g');
-  if (act === 'gsignin') { gSignIn(); return; }
+  if (act === 'gpanel') return provider ? provider.open() : openPanel('Akun Google', gHTML(), 'g');
+  if (act === 'gsignin') { if(provider?.cloud())return provider.open(); gSignIn(); return; }
   if (act === 'gsyncnow') { gSync(true); return; }
   if (act === 'gout') { if (a.dataset.armed !== '1') { a.dataset.armed = '1'; a.textContent = 'Yakin keluar?'; setTimeout(() => { if (a.isConnected) { a.dataset.armed = ''; a.textContent = L('Keluar', 'Sign out'); } }, 4000); return; } gSignOut(); return; }
   if (act === 'dwipe') {
     if (a.dataset.armed !== '1') { a.dataset.armed = '1'; a.textContent = 'Yakin? Tekan lagi'; setTimeout(() => { if (a.isConnected) { a.dataset.armed = ''; a.textContent = 'Hapus semua data'; } }, 4000); return; }
+    provider?.reset(); clearTimeout(SDT); SDT = null;
     try { localStorage.removeItem(DKEY); } catch (e) { /* abaikan */ }
     S = emptyData(); chat.length = 0; QCI = null; closePanel();
     if (gOn()) { G.syncKey = null; G.lastSync = 0; gSave(); render(); toast('Data di HP ini dihapus. Data di Google Drive tetap aman dan dimuat ulang'); gSync(true); return; }
@@ -6075,7 +6093,24 @@ applySet();
 if (APP) {
   $('.mock').hidden = true; $('#by').textContent = 'Web app'; $('#gbtn').hidden = false;
   gSet(G.email ? (navigator.onLine ? (gValid() ? 'ok' : 'expired') : 'offline') : 'off');
-  if (navigator.onLine) gLoad().catch(() => { /* dimuat lagi saat tombol masuk ditekan */ });
+  if (navigator.onLine && (gOn() || !localStorage.getItem('p001-onb'))) gLoad().catch(() => { /* dimuat lagi saat tombol masuk ditekan */ });
+  provider = window.createPlannerStorage?.({
+    L, esc, notify:toast, driveStatus:gStText, editing:()=>!!OB || !!SHEET || (!!PANEL && PANEL!=='set' && $('#panel').classList.contains('open')), snapshot:dataBlob, google:G, valid:gValid, driveBusy:()=>gBusy,
+    stopDrive:()=>{clearTimeout(gTimer);gAgain=false},
+    manage:()=>openPanel('Google Drive',gHTML(),'g'),connect:gSignIn,syncGoogle:()=>gSync(true),
+    replace(doc){
+      const parsed=JSON.parse(JSON.stringify(doc),revive);
+      if(!Array.isArray(parsed.S?.todos)||!Array.isArray(parsed.S?.sketches)) throw Error('Invalid Planner document');
+      localStorage.setItem(DKEY,JSON.stringify(doc));
+      S=applyBlob(parsed);syncRoutines();chat.length=0;seedChat();render();persistNow();
+    },
+    async backup(doc,owner){
+      const folder=await gFolder('project001-Planner Backups');
+      const name='planner-'+owner+'.json';
+      const old=await gFind("name='"+name+"' and '"+folder+"' in parents");
+      await gUpload(name,'application/json',JSON.stringify(doc),folder,old?.id);
+    }
+  });
   if (gOn() && gValid()) gSync(true);
   addEventListener('online', () => { if (gOn()) gSync(true); });
   addEventListener('offline', () => { if (gOn()) gSet('offline'); });

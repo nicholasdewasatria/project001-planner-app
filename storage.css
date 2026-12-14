@@ -1,0 +1,21 @@
+#storage {
+  width:min(460px,calc(100% - 28px)); max-height:90dvh; overflow:auto;
+  border:1px solid var(--c-line); border-radius:22px; color:var(--c-ink);
+  background:var(--c-bg); padding:24px; margin:auto; font: 15px/1.45 var(--font);
+}
+#storage::backdrop { background:rgb(0 0 0 / .68) }
+#storage header, #storage .row { display:flex;align-items:center;gap:12px;justify-content:space-between }
+#storage h2 { font:700 23px/1.2 var(--font); margin:0; letter-spacing:-.6px }
+#storage small,#storage p {display:block; color:var(--c-ink-2);font-size:14px;line-height:1.5;margin:4px 0}
+#storage .choice {width:100%;background:none;border:0;border-top:1px solid var(--c-line);padding:15px 0;text-align:left;color:inherit;font:inherit;cursor:pointer}
+#storage .choice::after {content:'';border:1px solid var(--c-ink-2);width:19px;height:19px;border-radius:50%;flex:none}
+#storage .choice[aria-pressed=true]::after {border:6px solid #2563eb;box-sizing:border-box}
+#storage button:not(.choice) {font:600 14px var(--font);border:1px solid var(--c-line);border-radius:24px;background:transparent;color:inherit;min-height:42px;padding:0 16px;cursor:pointer}
+#storage button.primary {background:#2563eb;color:white;border-color:#2563eb}
+#storage input {width:100%;background:var(--c-surface);color:inherit;border:1px solid var(--c-line);border-radius:10px;font:16px var(--font);padding:12px;margin:5px 0}
+#storage .actions {display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}
+#storage [role=status] {margin:14px 0 18px;overflow-wrap:anywhere}
+#storage button:disabled {opacity:.5}
+#storage form {margin:0}
+#storage header {position:static;background:none;padding:0}
+#gbtn.gbtn {display:inline-flex!important}
