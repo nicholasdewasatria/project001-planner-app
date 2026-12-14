@@ -9,7 +9,13 @@ Buka ikon awan atau Pengaturan → Penyimpanan. Pilih mode lalu aktifkan. Di Chr
 | Supabase | planner_documents | Dokumen per akun, revisi dan Realtime |
 | Hybrid | Supabase | Cadangan JSON terbaru di folder project001-Planner Backups di Drive |
 
-Login Google untuk Drive berbeda dari akun email Supabase. Di proyek Free tanpa SMTP sendiri, email konfirmasi bawaan terbatas ke anggota tim Supabase. Pengguna di luar tim membutuhkan SMTP yang dikonfigurasi oleh pemilik. Setelah konfirmasi, masuk kembali melalui Penyimpanan. Mode Hybrid memerlukan izin Drive yang masih aktif. Hubungkan kembali jika sesi Google berakhir.
+## Pendaftaran publik
+
+Buka [Daftar atau masuk](https://nicholasdewasatria.github.io/project001-planner-app/?daftar=1) dan pilih **Lanjutkan dengan Google**. Login pertama membuat akun Supabase melalui Google Identity Services. Periksa email akun lalu pilih **Aktifkan** jika ingin mengirim dokumen perangkat ke akun itu. Untuk membuka data dari perangkat lain, masuk dengan Google yang sama dan pilih **Pakai cloud** bila diminta. Pilihan **Pakai perangkat** mengganti isi cloud.
+
+Login Google untuk akun Planner tidak meminta izin Drive dan Kalender. Koneksi Google Drive masih terpisah. Mode Hybrid memerlukan izin Drive yang masih aktif. Hubungkan kembali jika sesi Google berakhir. Formulir kata sandi hanya untuk akun email yang sudah ada. Pendaftaran Google tidak memerlukan email konfirmasi dari SMTP Supabase.
+
+Untuk hosting lain, daftarkan origin HTTPS di Google Identity Services. Gunakan ID klien web yang sama pada G_CLIENT di index.html dan penyedia Google di Supabase Auth. Biarkan pemeriksaan nonce aktif. Jangan menaruh client secret di GitHub Pages.
 
 ## Pindah dari Drive
 

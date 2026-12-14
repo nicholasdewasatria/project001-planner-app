@@ -4835,7 +4835,16 @@ function obRender() {
     body = `<p class="lead">${L('Jadwal, to-do, catatan, habit, fokus, dan uang di satu tempat.', 'Schedule, to-dos, notes, habits, focus, and money in one place.')}</p><div class="ob-list">
       ${row('folder', L('Untuk sekarang: di HP ini', 'For now: on this device'), L('Semua yang kamu catat tersimpan di HP ini dan jalan tanpa internet.', 'Everything you write is saved on this device and works offline.'))}
       ${row('cloud', L('Sinkron lewat Google (opsional)', 'Sync with Google (optional)'), L('Data pindah ke Drive milikmu. Sudah pernah pakai? Masuk dulu, datamu kembali.', 'Your data goes to your own Drive. Used it before? Sign in and your data comes back.'))}</div>`;
-    if (APP) body += G.email ? `<p class="hint ob-g">${ico('check')}${L('Masuk sebagai ', 'Signed in as ')}${esc(G.email)}</p>` : `<div class="acts ob-gacts"><button class="btn btn-quiet" type="button" data-act="gsignin">${ico('cloud')}${L('Masuk dengan Google', 'Sign in with Google')}</button></div>`;
+    if (APP) {
+      title = L('Selamat datang di Planner','Welcome to Planner')
+      body = `<p class="lead">${L('Atur tugas, jadwal, dan catatan dalam satu tempat.','Keep tasks, schedules and notes in one place.')}</p>
+        <div class="planner-access"><b>${L('Daftar atau masuk','Sign up or sign in')}</b>
+        <p class="hint">${L('Akun Planner dibuat otomatis saat pertama kali masuk dengan Google. Aktifkan sinkronisasi untuk mengakses data di perangkat lain.','Your first Google sign-in creates a Planner account. Enable sync to access your data on other devices.')}</p>
+        <div class="planner-gis"></div>
+        <button class="lnk small" type="button" data-act="gsignin">${L('Sudah menyimpan data di Google Drive? Hubungkan Drive','Already using Google Drive? Connect Drive')}</button></div>`
+      next = L('Lanjut tanpa akun','Continue without an account')
+      requestAnimationFrame(()=>provider?.googleButton(document.querySelector('#onb-card .planner-gis')))
+    }
     else body += `<p class="hint ob-g">${ico('check')}Google Sheets dan Calendar tersambung</p>`;
   } else if (k === 'tpl') {
     title = L('Pilih template', 'Pick a template');
@@ -6095,7 +6104,8 @@ if (APP) {
   gSet(G.email ? (navigator.onLine ? (gValid() ? 'ok' : 'expired') : 'offline') : 'off');
   if (navigator.onLine && (gOn() || !localStorage.getItem('p001-onb'))) gLoad().catch(() => { /* dimuat lagi saat tombol masuk ditekan */ });
   provider = window.createPlannerStorage?.({
-    L, esc, notify:toast, driveStatus:gStText, editing:()=>!!OB || !!SHEET || (!!PANEL && PANEL!=='set' && $('#panel').classList.contains('open')), snapshot:dataBlob, google:G, valid:gValid, driveBusy:()=>gBusy,
+    L, esc, googleId:G_CLIENT, loadGoogle:gLoad, finishWelcome:()=>{if(OB)closeOnb()},
+    notify:toast, driveStatus:gStText, editing:()=>!!OB || !!SHEET || (!!PANEL && PANEL!=='set' && $('#panel').classList.contains('open')), snapshot:dataBlob, google:G, valid:gValid, driveBusy:()=>gBusy,
     stopDrive:()=>{clearTimeout(gTimer);gAgain=false},
     manage:()=>openPanel('Google Drive',gHTML(),'g'),connect:gSignIn,syncGoogle:()=>gSync(true),
     replace(doc){
@@ -6138,7 +6148,12 @@ $('#d-file').addEventListener('change', e => {
   try { localStorage.setItem('p001-onb', localStorage.getItem('p001-onb') || '1'); } catch (e) { /* abaikan */ }
   setTimeout(() => { if (isSm()) openSheet('qc'); else { QCOFF = q === 'uang'; setQcPh(); $('#qc-in').focus(); } }, 80);
 })();
-try { if (!localStorage.getItem('p001-onb')) openOnb(); } catch (e) { /* tanpa penyimpanan: lewati panduan */ }
+try {
+  if (APP && provider && new URLSearchParams(location.search).get('daftar')==='1'){
+    history.replaceState(history.state,'',location.pathname+location.hash)
+    provider.open('cloud')
+  } else if (!localStorage.getItem('p001-onb')) openOnb()
+} catch (e) { /* tanpa penyimpanan: lewati panduan */ }
 trStart();
 hInit();
 })();

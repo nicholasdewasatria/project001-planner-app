@@ -23,6 +23,42 @@ await p.reload();await p.waitForTimeout(500);assert((await read()).some(x=>x.inc
 await p.click('#set-btn');await p.click('#panel [data-act=gpanel]');await p.click('[data-storage=google]');await screenshot('desk-test')
 await p.click('[data-storage=close]');await c.setOffline(false);assert.deepEqual(errors,[])
 console.log('PASS offline, settings')
+// Exercise the GIS callback with a local stub. No Google credentials or network calls.
+const signup=await b.newPage({serviceWorkers:'block',viewport:{width:360,height:800}})
+signup.setDefaultTimeout(6000)
+signup.on('pageerror',e=>errors.push(e.message))
+await signup.route('https://accounts.google.com/**',route=>route.fulfill({contentType:'text/javascript',body:`
+let gis
+window.google={accounts:{oauth2:{},id:{
+ initialize(options){gis=options},
+ renderButton(host){
+   const btn=document.createElement('button')
+   btn.textContent='Google test'
+   btn.onclick=()=>gis.callback({credential:'simulated'})
+   host.appendChild(btn)
+ }
+}}}`}))
+await signup.route('**/vendor/supabase.js',r=>r.fulfill({contentType:'text/javascript',body:`
+window.supabase={createClient:()=>({auth:{
+ onAuthStateChange(){},
+ async signInWithIdToken({provider,token,nonce}){
+   const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(nonce))
+   const encoded=Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('')
+   if(provider!=='google'||token!=='simulated'||encoded!==gis.nonce)throw Error('invalid identity')
+   return {data:{session:{user:{id:'test',email:'signup@example.invalid'}}}}
+ }
+}})}`}))
+await signup.goto(url)
+await signup.click('#onb-card .planner-gis button')
+await signup.waitForSelector('#storage .account')
+assert((await signup.innerText('#storage .account')).includes('signup@example.invalid'))
+assert.equal(await signup.evaluate(()=>localStorage.getItem('p001-provider')),null)
+await signup.click('[data-storage=close]')
+await signup.goto(url+'?daftar=1')
+await signup.waitForSelector('#storage .planner-gis button')
+assert.equal(await signup.locator('#storage [data-storage=signup]').count(),0)
+assert.deepEqual(errors,[])
+console.log('PASS Google registration UI, nonce and opt-in (simulated)')
 // Simulate two browsers with independent local state against the same document.
 let row=null, pushed=0
 function fake(){
@@ -51,6 +87,7 @@ async function device(page){
  await page.route('**/vendor/supabase.js',r=>r.fulfill({contentType:'text/javascript',body:'window.fake()'}))
  await page.goto(url)
  await page.click('#gbtn');await page.click('[data-storage=cloud]')
+ await page.click('#storage summary')
  await page.fill('#storage input[type=email]','test@example.invalid');await page.fill('#storage input[type=password]','example123')
  await page.click('#storage button[type=submit]');await page.click('[data-storage=enable]')
 }

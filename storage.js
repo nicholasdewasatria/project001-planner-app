@@ -32,36 +32,82 @@ window.createPlannerStorage = function (app) {
     const info=dialog.querySelector('[role=status]')
     if(info) info.textContent=b.title
   }
+  // GIS returns a signed identity token. Only Supabase verifies it and creates the account.
+  // Drive/Calendar use the separate, optional authorization flow in index.html.
+  let gisInit, rawNonce
+  async function googleButton(host){
+    if(!host || !db)return
+    try {
+      if(!navigator.onLine)throw Error('offline')
+      await app.loadGoogle()
+      if(!host.isConnected)return
+      if(!gisInit)gisInit=(async()=>{
+        rawNonce=crypto.randomUUID()+crypto.randomUUID()
+        const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(rawNonce))
+        const nonce=Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('')
+        window.google.accounts.id.initialize({client_id:app.googleId,nonce,auto_select:false,
+          callback:async response=>{
+            if(busy||session||!response.credential)return
+            busy=true
+            const target=dialog.open && selected==='hybrid'?'hybrid':'cloud'
+            try {
+              const {data,error}=await db.auth.signInWithIdToken({provider:'google',token:response.credential,nonce:rawNonce})
+              if(error||!data?.session)throw Error('signin')
+              session=data.session
+              app.finishWelcome()
+              selected=target
+              status(L('Masuk berhasil. Pilih Aktifkan untuk menyinkronkan data.','Signed in. Choose Enable to sync your data.'))
+              draw()
+              if(!dialog.open)dialog.showModal()
+              if(cloud(mode)&&readMeta().owner===session.user.id){listen();queue(150,true)}
+            }catch{
+              const msg=L('Google belum bisa masuk. Periksa koneksi dan coba lagi.','Google sign-in failed. Check your connection and try again.')
+              status(msg,'error')
+              if(!dialog.open)app.notify(msg)
+            }finally{busy=false}
+          }})
+      })()
+      await gisInit
+      if(!host.isConnected)return
+      host.replaceChildren()
+      window.google.accounts.id.renderButton(host,{theme:'outline',size:'large',shape:'pill',text:'continue_with',
+        width:Math.max(200,Math.min(350,Math.floor(host.clientWidth))),locale:L('id','en')})
+    }catch{
+      gisInit=null
+      host.textContent=L('Sambungkan internet dan coba lagi.','Connect to the internet and try again.')
+    }
+  }
   function draw(){
     const button=(id,text,primary=false)=>'<button type="button" data-storage="'+id+'" class="'+(primary?'primary':'')+'">'+text+'</button>'
     const options=Object.keys(names).map(id=>'<button type="button" class="row choice" aria-pressed="'+(id===selected)+'" data-storage="'+id+'"><span><b>'+names[id]+'</b><small>'+hints[id]+'</small></span></button>').join('')
     let actions=''
     if(cloud(selected)){
       if(!db) actions=L('Muat ulang saat online.','Reload while online.')
-      else if(!session) actions='<form><input required type="email" placeholder="Email" aria-label="Email" autocomplete="email"><input required type="password" minlength="6" placeholder="'+L('Kata sandi','Password')+'" aria-label="Password" autocomplete="current-password"><div class="actions"><button class="primary" type="submit">'+L('Masuk','Sign in')+'</button>'+button('signup',L('Daftar','Sign up'))+'</div></form>'
+      else if(!session) actions='<section class="planner-access"><b>'+L('Daftar atau masuk','Sign up or sign in')+'</b><small>'+L('Pakai akun Google. Tidak perlu izin Drive atau Kalender.','Use Google. No Drive or Calendar access required.')+'</small><div class="planner-gis"></div><details><summary>'+L('Sudah punya akun email dan kata sandi?','Already have an email and password?')+'</summary><form><input required type="email" placeholder="Email" aria-label="Email" autocomplete="email"><input required type="password" minlength="6" placeholder="'+L('Kata sandi','Password')+'" aria-label="Password" autocomplete="current-password"><div class="actions"><button class="primary" type="submit">'+L('Masuk','Sign in')+'</button></div></form></details></section>'
       else {
-        actions='<small>'+esc(session.user.email)+'</small>'
+        actions='<section class="account"><b>'+esc(session.user.email)+'</b><small>'+names[selected]+'</small>'
         if(selected==='hybrid') actions+='<small>Drive · '+esc(google.email||'—')+'</small>'
         if(selected==='hybrid'&&(!google.email||!app.valid())) actions+=button('link',L('Hubungkan Google Drive','Connect Google Drive'))
         else if(conflict && selected===mode) actions+='<p>'+L('Versi berbeda. Unduh salinan sebelum memilih.','Versions differ. Download copies before choosing.')+'</p><div class="actions">'+button('download',L('Unduh keduanya','Download both'))+button('pull',L('Pakai cloud','Use cloud'))+button('push',L('Pakai perangkat','Use device'))+'</div>'
         else actions+='<div class="actions">'+button('enable',mode===selected?L('Sinkronkan sekarang','Sync now'):L('Aktifkan','Enable'),true)+'</div>'
-        actions+=button('logout',L('Keluar dari Supabase','Sign out of Supabase'))
+        actions+=button('logout',L('Keluar dari Supabase','Sign out of Supabase'))+'</section>'
       }
     } else if(selected==='google'&&mode==='google') actions=button('drive',L('Kelola Google Drive','Manage Google Drive'),true)
     else if(selected!==mode) actions=button('enable',L('Gunakan','Use')+' '+names[selected],true)
     dialog.innerHTML='<header class="row"><h2>'+L('Penyimpanan','Storage')+'</h2>'+button('close','×')+'</header><p role="status"></p>'+options+actions
     dialog.querySelector('[role=status]').textContent=names[mode]+' · '+message
     if(installPrompt)dialog.insertAdjacentHTML('beforeend','<div class="actions">'+button('install',L('Instal Planner','Install Planner'))+'</div>')
-    dialog.querySelector('form')?.addEventListener('submit',e=>{e.preventDefault();login(false)})
+    dialog.querySelector('form')?.addEventListener('submit',e=>{e.preventDefault();login()})
+    googleButton(dialog.querySelector('.planner-gis'))
   }
-  function open(){selected=mode;draw();dialog.showModal()}
-  async function login(register){
+  function open(target){selected=target||mode;draw();dialog.showModal()}
+  async function login(){
     const form=dialog.querySelector('form')
     if(!form.reportValidity()||busy)return
     const [email,pass]=form.querySelectorAll('input')
     busy=true
     try{
-      const {data,error}=await db.auth[register?'signUp':'signInWithPassword']({email:email.value.trim(),password:pass.value})
+      const {data,error}=await db.auth.signInWithPassword({email:email.value.trim(),password:pass.value})
       if(error)throw error
       session=data.session
       status(session?L('Berhasil masuk.','Signed in.'):L('Periksa email konfirmasi.','Check your confirmation email.'))
@@ -156,13 +202,15 @@ window.createPlannerStorage = function (app) {
     if(id==='install'&&installPrompt){const request=installPrompt;installPrompt=null;await request.prompt();return draw()}
     if(busy||app.driveBusy())return status(L('Tunggu sinkronisasi selesai.','Wait for sync to finish.'))
     if(Object.hasOwn(names,id)){selected=id;return draw()}
-    if(id==='signup')return login(true)
     if(id==='drive'){dialog.close();return app.manage()}
     if(id==='link'){backupLogin=true;return app.connect()}
     if(id==='logout'){
       if(!confirm(L('Keluar? Salinan data tetap di perangkat ini.','Sign out? A local copy will remain.')))return
       if(cloud(mode))switchTo('local')
-      await db.auth.signOut({scope:'local'});session=null;draw();return
+      const {error}=await db.auth.signOut({scope:'local'})
+      if(error)return status(L('Gagal keluar. Coba lagi.','Could not sign out. Try again.'),'error')
+      window.google?.accounts?.id?.disableAutoSelect?.()
+      session=null;draw();return
     }
     if(id==='download'){download(snapshot(),'local');download(conflict.payload,'cloud');return}
     if(id==='push'||id==='pull'){
@@ -188,7 +236,10 @@ window.createPlannerStorage = function (app) {
     if(cloud(mode)){listen();await sync()}
     else dialog.close()
   })
-  addEventListener('online',()=>queue(100,true))
+  addEventListener('online',()=>{
+    queue(100,true)
+    document.querySelectorAll('.planner-gis:not(:has(iframe))').forEach(googleButton)
+  })
   addEventListener('offline',()=>{if(cloud(mode))status(L('Offline. Perubahan disimpan lokal.','Offline. Changes saved locally.'),'offline')})
   addEventListener('visibilitychange',()=>{if(!document.hidden)queue(300,true)})
   addEventListener('storage',e=>{if(e.key===pref&&current()!==mode){stop();status(L('Mode berubah di tab lain. Muat ulang.','Mode changed in another tab. Reload.'),'error')}})
@@ -199,7 +250,7 @@ window.createPlannerStorage = function (app) {
     if(dialog.open&&event==='INITIAL_SESSION')draw()
   })
   status(mode==='google'?app.driveStatus():L('Aktif','Active'))
-  return {open,queue,google:()=>current()==='google'&&mode==='google',cloud:()=>cloud(mode),name:()=>names[mode],
+  return {open,queue,googleButton,google:()=>current()==='google'&&mode==='google',cloud:()=>cloud(mode),name:()=>names[mode],
     cancelLink(){backupLogin=false},
     driveStatus(msg,state){if(mode==='google')status(msg,state)},
     connected(){if(backupLogin){backupLogin=false;draw();if(mode==='hybrid')queue(100,true);return false}

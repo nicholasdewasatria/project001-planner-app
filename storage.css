@@ -19,3 +19,17 @@
 #storage form {margin:0}
 #storage header {position:static;background:none;padding:0}
 #gbtn.gbtn {display:inline-flex!important}
+.planner-access {margin:18px 0 10px;text-align:left;line-height:1.5}
+.planner-access small,.planner-access .hint {margin:6px 0;color:var(--c-ink-2)}
+.planner-gis {display:flex;justify-content:center;min-height:44px;align-items:center;margin:16px 0 12px;font-size:14px}
+.planner-gis iframe {color-scheme:light}
+.planner-access summary {font-size:14px;cursor:pointer;padding:6px 0}
+.planner-access .lnk {text-align:left;white-space:normal;line-height:1.5}
+#storage:has(.planner-access) {display:flex;flex-direction:column}
+#storage:not([open]) {display:none}
+#storage .planner-access {order:-1}
+#storage header,#storage [role=status] {order:-2}
+#storage .choice {flex-shrink:0}
+#storage .account {overflow-wrap:anywhere;order:-1;margin:0 0 14px}
+#storage:has(.account) {display:flex;flex-direction:column}
+#storage:not([open]) {display:none}

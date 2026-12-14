@@ -1,6 +1,6 @@
 /* Cache satu versi aset Planner. Naikkan versi cache saat merilis perubahan. */
 const PREFIX='p001-planner-'+new URL(self.registration.scope).pathname+'-';
-const CACHE=PREFIX+'321-2';
+const CACHE=PREFIX+'322-1';
 const ASSETS = ['./storage.js','./storage.css','./vendor/supabase.js','./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png', './fonts/inter-latin-300.woff2', './fonts/inter-latin-400.woff2', './fonts/inter-latin-500.woff2', './fonts/inter-latin-600.woff2', './fonts/inter-latin-700.woff2'];
 
 self.addEventListener('install',e=>e.waitUntil((async()=>{
