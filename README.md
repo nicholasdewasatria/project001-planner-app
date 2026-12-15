@@ -47,3 +47,12 @@ node tests/pwa.cjs
 ```
 
 Tes menggunakan profil sementara. Tes offline menjalankan service worker asli. Skenario multi-perangkat memakai transport Supabase dan Google Drive simulasi. Tes ini tidak mengirim data pengguna ke cloud.
+
+## Cloudflare Pages
+
+Alamat publik masih menunggu persetujuan pemilik, termasuk subdomain pages.dev.
+Setelah perubahan ini tersedia di GitHub dan alamat disetujui, gunakan integrasi Git dengan cabang produksi main, preset None, direktori kerja di root repo, perintah build `node build-pages.cjs` dan direktori hasil `dist`. Jangan memasukkan service role atau secret OAuth ke build.
+
+Uji hasil build dengan `(cd dist && node ../tests/pwa.cjs)` setelah menyiapkan Chromium dan playwright-core. Bila build menemukan berkas tambahan di dist, periksa isinya dan pindahkan berkas tersebut sebelum mengulang build.
+
+Saat pindah alamat, ekspor data lokal dari situs lama terlebih dahulu karena penyimpanan browser terpisah untuk tiap origin. Tambahkan origin HTTPS baru di Google OAuth, sesuaikan URL situs di Supabase Auth saat beralih, lalu uji login, sinkronisasi dan mode offline sebelum menonaktifkan alamat lama.
